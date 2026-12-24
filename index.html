@@ -362,79 +362,327 @@
       bottom: calc(var(--safe-bottom) + 118px);
     }
 
-    /* Interactive 3-Step Tutorial Floating Pill (below fixed top bar) */
+    /* ======================================================================
+       HOLOGRAPHIC TACTICAL COMMS PANEL (Tutorial Protocol)
+       ====================================================================== */
     #tutorial-banner {
+      --tc-accent: #00e5ff;
+      --tc-accent-soft: rgba(0, 229, 255, 0.22);
+      --tc-accent-glow: rgba(0, 229, 255, 0.42);
       position: fixed;
-      top: calc(var(--safe-top) + 52px);
+      top: calc(var(--safe-top) + 50px);
       left: 50%;
       transform: translateX(-50%);
       z-index: 44;
       display: none;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      max-width: min(92vw, 490px);
-      padding: 6px 8px 6px 13px;
-      border-radius: 99px;
-      border: 1.5px solid rgba(0, 229, 255, 0.72);
-      background: rgba(6, 13, 28, 0.92);
+      flex-direction: column;
+      gap: 7px;
+      width: min(90vw, 560px);
+      max-width: 90vw;
+      padding: 9px 13px 8px;
+      border-radius: 6px;
+      border: 1.5px solid var(--tc-accent);
+      background: linear-gradient(180deg, rgba(6, 18, 38, 0.9), rgba(4, 11, 24, 0.92));
+      box-shadow: 0 0 18px var(--tc-accent-glow), inset 0 0 16px rgba(0, 229, 255, 0.08);
       color: #eef8ff;
-      font-size: clamp(11px, 1.35vw, 13px);
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      line-height: 1.25;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       pointer-events: none;
+      overflow: hidden;
       will-change: transform, opacity;
       opacity: 0;
+    }
+
+    #tutorial-banner.step-2 {
+      --tc-accent: #ffb703;
+      --tc-accent-soft: rgba(255, 183, 3, 0.22);
+      --tc-accent-glow: rgba(255, 183, 3, 0.36);
+    }
+
+    #tutorial-banner.step-3 {
+      --tc-accent: #00f59b;
+      --tc-accent-soft: rgba(0, 245, 155, 0.2);
+      --tc-accent-glow: rgba(0, 245, 155, 0.34);
     }
 
     #tutorial-banner.visible {
       display: flex;
     }
 
-    #tutorial-step-badge {
-      flex-shrink: 0;
-      padding: 2px 7px;
-      border-radius: 99px;
-      background: rgba(0, 229, 255, 0.2);
-      border: 1px solid rgba(0, 229, 255, 0.55);
-      color: var(--accent-cyan);
+    /* Subtle holographic scanlines overlay */
+    #tutorial-banner::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(0, 229, 255, 0.045) 0px,
+        rgba(0, 229, 255, 0.045) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+    }
+
+    /* Tech corner brackets */
+    .tc-corner {
+      position: absolute;
+      width: 11px;
+      height: 11px;
+      border-color: var(--tc-accent);
+      border-style: solid;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .tc-tl { top: 2px; left: 2px; border-width: 2.5px 0 0 2.5px; }
+    .tc-tr { top: 2px; right: 2px; border-width: 2.5px 2.5px 0 0; }
+    .tc-bl { bottom: 2px; left: 2px; border-width: 0 0 2.5px 2.5px; }
+    .tc-br { bottom: 2px; right: 2px; border-width: 0 2.5px 2.5px 0; }
+
+    .tc-header {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(0, 229, 255, 0.24);
+    }
+
+    .tc-protocol {
       font-size: 11px;
       font-weight: 900;
+      letter-spacing: 0.08em;
+      color: var(--tc-accent);
+      text-transform: uppercase;
+    }
+
+    .tc-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    #tutorial-step-badge {
+      padding: 2px 7px;
+      border-radius: 3px;
+      background: var(--tc-accent-soft);
+      border: 1px solid var(--tc-accent);
+      color: #f4fbff;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    .tc-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      line-height: 1;
+    }
+
+    .tc-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(154, 179, 209, 0.55);
+      background: transparent;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .tc-dot.done {
+      border-color: var(--tc-accent);
+      background: rgba(0, 245, 155, 0.55);
+    }
+
+    .tc-dot.active {
+      border-color: var(--tc-accent);
+      background: var(--tc-accent);
+      box-shadow: 0 0 8px var(--tc-accent);
+    }
+
+    .tc-body {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .tc-comms {
+      flex: 0 0 136px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 6px 5px;
+      border-radius: 4px;
+      border: 1px solid rgba(0, 229, 255, 0.34);
+      background: rgba(0, 229, 255, 0.06);
+    }
+
+    .tc-waveform {
+      width: 100%;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+    }
+
+    .tc-wave-bar {
+      width: 4px;
+      border-radius: 2px;
+      background: var(--tc-accent);
+      box-shadow: 0 0 6px var(--tc-accent);
+      animation: tcWave 1.15s ease-in-out infinite;
+    }
+
+    .tc-wave-bar:nth-child(1) { height: 8px; animation-delay: 0.0s; }
+    .tc-wave-bar:nth-child(2) { height: 18px; animation-delay: 0.14s; }
+    .tc-wave-bar:nth-child(3) { height: 26px; animation-delay: 0.28s; }
+    .tc-wave-bar:nth-child(4) { height: 14px; animation-delay: 0.42s; }
+    .tc-wave-bar:nth-child(5) { height: 24px; animation-delay: 0.56s; }
+    .tc-wave-bar:nth-child(6) { height: 16px; animation-delay: 0.70s; }
+    .tc-wave-bar:nth-child(7) { height: 20px; animation-delay: 0.84s; }
+    .tc-wave-bar:nth-child(8) { height: 9px; animation-delay: 0.98s; }
+
+    @keyframes tcWave {
+      0%, 100% { transform: scaleY(0.38); opacity: 0.55; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+
+    .tc-comms-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-align: center;
+      line-height: 1.15;
+      color: #a4efff;
+      text-transform: uppercase;
+    }
+
+    .tc-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      text-align: left;
+    }
+
+    #tutorial-headline {
+      font-size: clamp(12px, 1.55vw, 15px);
+      font-weight: 900;
       letter-spacing: 0.04em;
+      color: #ffffff;
+      line-height: 1.2;
     }
 
     #tutorial-text {
-      text-align: center;
+      font-size: clamp(12px, 1.3vw, 13px);
+      font-weight: 600;
+      color: #c8def5;
+      line-height: 1.32;
+    }
+
+    .tc-caution-tint {
+      color: #ffd166;
+    }
+
+    .tc-footer {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-top: 2px;
+    }
+
+    .tc-progress-track {
+      flex: 1;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(0, 229, 255, 0.28);
+      overflow: hidden;
+      position: relative;
+    }
+
+    #tutorial-progress-fill {
+      height: 100%;
+      width: 100%;
+      transform-origin: left center;
+      transform: scaleX(0.333);
+      background: linear-gradient(90deg, var(--tc-accent), #ffb703);
+      box-shadow: 0 0 8px var(--tc-accent);
+      transition: transform 0.35s ease;
     }
 
     #btn-tutorial-skip {
       flex-shrink: 0;
       pointer-events: auto;
       min-height: 28px;
-      padding: 0 10px;
-      border-radius: 99px;
-      border: 1px solid rgba(154, 179, 209, 0.5);
-      background: rgba(255, 255, 255, 0.08);
-      color: #d7e6f9;
+      padding: 0 11px;
+      border-radius: 4px;
+      border: 1.5px solid rgba(255, 183, 3, 0.85);
+      background: rgba(255, 183, 3, 0.12);
+      box-shadow: 0 0 10px rgba(255, 183, 3, 0.25);
+      color: #ffd166;
       font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.05em;
+      font-weight: 900;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
+      white-space: nowrap;
       cursor: pointer;
-      transition: background 0.14s ease, border-color 0.14s ease;
+      transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
     }
 
     #btn-tutorial-skip:hover {
-      background: rgba(255, 42, 109, 0.24);
-      border-color: rgba(255, 42, 109, 0.72);
+      background: rgba(255, 183, 3, 0.28);
       color: #ffffff;
     }
 
+    #btn-tutorial-skip:active {
+      transform: scale(0.95);
+    }
+
+    /* Keep readable >= 11-12px and compact on narrow mobile portrait */
     @media (max-width: 767px) and (orientation: portrait) {
       #tutorial-banner {
-        top: calc(var(--safe-top) + 126px);
-        max-width: calc(100vw - 24px);
+        top: calc(var(--safe-top) + 122px);
+        width: 90vw;
+        max-width: 90vw;
+        padding: 8px 10px 7px;
+        gap: 6px;
+      }
+      .tc-comms {
+        flex: 0 0 72px;
+        padding: 4px;
+      }
+      .tc-comms-label {
+        display: none;
+      }
+      #tutorial-text {
+        font-size: 12px;
+      }
+    }
+
+    @media (max-height: 490px) {
+      #tutorial-banner {
+        top: calc(var(--safe-top) + 46px);
+        padding: 6px 11px 6px;
+        gap: 5px;
+      }
+      .tc-waveform {
+        height: 20px;
+      }
+      .tc-comms-label {
+        font-size: 11px;
       }
     }
 
@@ -808,9 +1056,46 @@
 
   <div id="rotate-hint">↻ Rotate for best view</div>
   <div id="tutorial-banner" role="status" aria-live="polite">
-    <span id="tutorial-step-badge">1/3</span>
-    <span id="tutorial-text"></span>
-    <button id="btn-tutorial-skip" type="button" aria-label="Skip Tutorial">SKIP</button>
+    <span class="tc-corner tc-tl" aria-hidden="true"></span>
+    <span class="tc-corner tc-tr" aria-hidden="true"></span>
+    <span class="tc-corner tc-bl" aria-hidden="true"></span>
+    <span class="tc-corner tc-br" aria-hidden="true"></span>
+    <div class="tc-header">
+      <span class="tc-protocol">▲ TACTICAL GUIDANCE // TUTORIAL PROTOCOL</span>
+      <div class="tc-header-right">
+        <span id="tutorial-step-badge">STEP 01 / 03: RECOIL BOOST</span>
+        <span class="tc-dots" aria-hidden="true">
+          <span class="tc-dot" data-dot="1"></span>
+          <span class="tc-dot" data-dot="2"></span>
+          <span class="tc-dot" data-dot="3"></span>
+        </span>
+      </div>
+    </div>
+    <div class="tc-body">
+      <div class="tc-comms" aria-hidden="true">
+        <div class="tc-waveform">
+          <span class="tc-wave-bar"></span>
+          <span class="tc-wave-bar"></span>
+          <span class="tc-wave-bar"></span>
+          <span class="tc-wave-bar"></span>
+          <span class="tc-wave-bar"></span>
+          <span class="tc-wave-bar"></span>
+          <span class="tc-wave-bar"></span>
+          <span class="tc-wave-bar"></span>
+        </div>
+        <span class="tc-comms-label">COMMS: COURIER AI<br>// OPERATIONAL</span>
+      </div>
+      <div class="tc-content">
+        <div id="tutorial-headline">► FIRE TO LAUNCH</div>
+        <div id="tutorial-text"></div>
+      </div>
+    </div>
+    <div class="tc-footer">
+      <div class="tc-progress-track" aria-hidden="true">
+        <div id="tutorial-progress-fill"></div>
+      </div>
+      <button id="btn-tutorial-skip" type="button" aria-label="Skip Tutorial">[ SKIP TUTORIAL &gt;&gt; ]</button>
+    </div>
   </div>
   <div id="hud-status-banner"></div>
 
@@ -1003,7 +1288,10 @@
     const hudStatusBanner = document.getElementById('hud-status-banner');
     const tutorialBanner = document.getElementById('tutorial-banner');
     const tutorialStepBadge = document.getElementById('tutorial-step-badge');
+    const tutorialHeadline = document.getElementById('tutorial-headline');
     const tutorialText = document.getElementById('tutorial-text');
+    const tutorialProgressFill = document.getElementById('tutorial-progress-fill');
+    const tutorialDots = Array.from(document.querySelectorAll('.tc-dot'));
     const btnTutorialSkip = document.getElementById('btn-tutorial-skip');
     const touchAimPad = document.getElementById('touch-aim-pad');
     const touchAimKnob = document.getElementById('touch-aim-knob');
@@ -1056,7 +1344,7 @@
       body.classList.toggle('mode-desktop', inputMode === 'desktop');
 
       if (tutorial.active && tutorial.step === 1) {
-        tutorialText.textContent = getTutorialCopy(1);
+        updateTutorialUI(1);
       }
 
       // Adaptive viewport framing:
@@ -1494,31 +1782,48 @@
         tutorialBanner.classList.add('visible');
         if (window.gsap) {
           window.gsap.killTweensOf(tutorialBanner);
+          window.gsap.killTweensOf(tutorialFX, 'markerPulse');
+          window.gsap.fromTo(
+            tutorialFX,
+            { markerPulse: 0 },
+            { markerPulse: 1, duration: 0.65, ease: 'sine.inOut', yoyo: true, repeat: -1 }
+          );
           if (animateIn) {
             window.gsap.fromTo(
               tutorialBanner,
-              { opacity: 0, y: -14 },
-              { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out' }
+              { opacity: 0, y: -18 },
+              { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }
             );
           } else {
             window.gsap.fromTo(
               tutorialBanner,
-              { opacity: 0.25, y: -6 },
-              { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' }
+              { opacity: 0.3, y: -8 },
+              { opacity: 1, y: 0, duration: 0.24, ease: 'power2.out' }
             );
+          }
+          if (tutorialProgressFill) {
+            window.gsap.to(tutorialProgressFill, {
+              scaleX: Math.min(1, Math.max(0.333, tutorial.step / 3)),
+              duration: 0.36,
+              ease: 'power2.out'
+            });
           }
         } else {
           tutorialBanner.style.opacity = '1';
           tutorialBanner.style.transform = 'translateX(-50%) translateY(0px)';
+          if (tutorialProgressFill) {
+            tutorialProgressFill.style.transform = `scaleX(${Math.min(1, Math.max(0.333, tutorial.step / 3))})`;
+          }
         }
       },
 
       hideTutorialBanner() {
         if (window.gsap) {
           window.gsap.killTweensOf(tutorialBanner);
+          window.gsap.killTweensOf(tutorialFX, 'markerPulse');
           window.gsap.to(tutorialBanner, {
             opacity: 0,
-            y: -12,
+            y: -14,
             duration: 0.22,
             ease: 'power2.in',
             onComplete: () => tutorialBanner.classList.remove('visible')
@@ -1752,22 +2057,60 @@
       forceOnce: false
     };
 
-    function getTutorialCopy(step) {
+    const tutorialFX = { markerPulse: 0 };
+
+    function getTutorialData(step) {
       if (step === 1) {
-        return inputMode === 'mobile'
-          ? 'Drag to Aim • Tap FIRE to blast!'
-          : 'Aim & CLICK to blast (recoil pushes you back!)';
+        return {
+          badge: 'STEP 01 / 03: RECOIL BOOST',
+          headline: '► FIRE TO LAUNCH',
+          body: inputMode === 'mobile'
+            ? 'Drag to aim and tap FIRE. Recoil pushes you in the OPPOSITE direction.'
+            : 'Aim and click to fire. Recoil pushes you in the OPPOSITE direction.',
+          caution: false
+        };
       }
-      if (step === 2) return 'Fly into the cargo box to attach it';
-      if (step === 3) return "Land gently on the green pad — don't slam!";
-      return '';
+      if (step === 2) {
+        return {
+          badge: 'STEP 02 / 03: CARGO LOCK',
+          headline: '► SECURE CARGO',
+          body: 'Fly into the floating cargo module to tether it to your drone.',
+          caution: false
+        };
+      }
+      if (step === 3) {
+        return {
+          badge: 'STEP 03 / 03: TARGET LANDING',
+          headline: '► LAND GENTLY ON THE GREEN DELIVERY PAD',
+          body: 'CAUTION: Maintain low descent speed. Bumping walls or hard impacts will destroy fragile cargo.',
+          caution: true
+        };
+      }
+      return { badge: '', headline: '', body: '', caution: false };
+    }
+
+    function updateTutorialUI(step) {
+      const data = getTutorialData(step);
+      tutorialBanner.classList.remove('step-1', 'step-2', 'step-3');
+      tutorialBanner.classList.add('step-' + step);
+      tutorialStepBadge.textContent = data.badge;
+      tutorialHeadline.textContent = data.headline;
+      tutorialText.textContent = data.body;
+      tutorialText.classList.toggle('tc-caution-tint', data.caution);
+      tutorialDots.forEach(dot => {
+        const n = parseInt(dot.dataset.dot, 10);
+        dot.classList.toggle('active', n === step);
+        dot.classList.toggle('done', n < step);
+      });
+      if (tutorialProgressFill && !window.gsap) {
+        tutorialProgressFill.style.transform = `scaleX(${Math.min(1, Math.max(0.333, step / 3))})`;
+      }
     }
 
     function setTutorialStep(step, isFirstShow = false) {
       tutorial.active = true;
       tutorial.step = step;
-      tutorialStepBadge.textContent = `${step}/3`;
-      tutorialText.textContent = getTutorialCopy(step);
+      updateTutorialUI(step);
       FX.showTutorialBanner(isFirstShow);
     }
 
@@ -2037,8 +2380,7 @@
         setBanner('');
         tutorialBanner.classList.remove('visible');
       } else if (tutorial.active && tutorial.step >= 1) {
-        tutorialStepBadge.textContent = `${tutorial.step}/3`;
-        tutorialText.textContent = getTutorialCopy(tutorial.step);
+        updateTutorialUI(tutorial.step);
         FX.showTutorialBanner(true);
       }
 
@@ -3387,23 +3729,34 @@
 
     function drawTutorialGuides() {
       if (!tutorial.active) return;
-      const pulse = 0.5 + 0.5 * Math.sin(globalTime * 5.2);
+      const pulse = window.gsap
+        ? tutorialFX.markerPulse
+        : (0.5 + 0.5 * Math.sin(globalTime * 5.2));
 
       if (tutorial.step === 1) {
-        // Highlighted dashed recoil vector pointing OPPOSITE the drone's aim
+        // Glowing dashed recoil vector opposite aim direction + label
         const dx = drone.x - cam.x;
         const dy = drone.y - cam.y;
         const rx = -Math.cos(drone.aimAngle);
         const ry = -Math.sin(drone.aimAngle);
-        const len = 76 + pulse * 16;
+        const len = 92 + pulse * 18;
         const ex = dx + rx * len;
         const ey = dy + ry * len;
 
         ctx.save();
-        ctx.strokeStyle = `rgba(0, 245, 155, ${0.65 + pulse * 0.3})`;
+        // Outer glow
+        ctx.strokeStyle = `rgba(0, 229, 255, ${0.22 + pulse * 0.22})`;
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(dx + rx * 28, dy + ry * 28);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        // Crisp dashed vector line
+        ctx.strokeStyle = `rgba(0, 245, 155, ${0.72 + pulse * 0.26})`;
         ctx.lineWidth = 3.5;
-        ctx.setLineDash([8, 6]);
-        ctx.lineDashOffset = -globalTime * 36;
+        ctx.setLineDash([9, 6]);
+        ctx.lineDashOffset = -globalTime * 42;
         ctx.beginPath();
         ctx.moveTo(dx + rx * 28, dy + ry * 28);
         ctx.lineTo(ex, ey);
@@ -3412,74 +3765,141 @@
 
         // Glowing arrowhead
         const headAng = Math.atan2(ry, rx);
+        ctx.save();
         ctx.translate(ex, ey);
         ctx.rotate(headAng);
         ctx.fillStyle = '#00f59b';
         ctx.beginPath();
-        ctx.moveTo(12, 0);
-        ctx.lineTo(-6, -8);
+        ctx.moveTo(13, 0);
+        ctx.lineTo(-7, -9);
         ctx.lineTo(-3, 0);
-        ctx.lineTo(-6, 8);
+        ctx.lineTo(-7, 9);
         ctx.closePath();
         ctx.fill();
+        ctx.restore();
+
+        // Label near arrow tip
+        const lx = clamp(ex + rx * 28, 120, viewW - 120);
+        const ly = clamp(ey + ry * 22, 140, viewH - 50);
+        ctx.font = '800 18px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(4, 9, 20, 0.9)';
+        ctx.lineWidth = 4.5;
+        ctx.strokeText('RECOIL PROPULSION', lx, ly);
+        ctx.fillStyle = '#5effc3';
+        ctx.fillText('RECOIL PROPULSION', lx, ly);
         ctx.restore();
       } else if (tutorial.step === 2 && !cargo.attached) {
-        // Pulsing ring + bobbing downward arrow over floating cargo box
+        // Pulsing amber target corner brackets + rotating ring + objective callout
         const cx = cargo.x - cam.x;
         const cy = cargo.y - cam.y;
-        const bob = Math.sin(globalTime * 6) * 6;
+        const half = 34 + pulse * 7;
+        const br = 12;
 
         ctx.save();
-        ctx.strokeStyle = `rgba(255, 183, 3, ${0.55 + pulse * 0.4})`;
-        ctx.lineWidth = 3;
+        // Rotating segmented reticle ring
+        ctx.strokeStyle = `rgba(255, 183, 3, ${0.38 + pulse * 0.42})`;
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([12, 10]);
         ctx.beginPath();
-        ctx.arc(cx, cy, 44 + pulse * 10, 0, Math.PI * 2);
+        ctx.arc(cx, cy, half + 12, globalTime * 1.1, globalTime * 1.1 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Amber tech corner brackets
+        ctx.strokeStyle = '#ffb703';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - half, cy - half + br); ctx.lineTo(cx - half, cy - half); ctx.lineTo(cx - half + br, cy - half);
+        ctx.moveTo(cx + half - br, cy - half); ctx.lineTo(cx + half, cy - half); ctx.lineTo(cx + half, cy - half + br);
+        ctx.moveTo(cx - half, cy + half - br); ctx.lineTo(cx - half, cy + half); ctx.lineTo(cx - half + br, cy + half);
+        ctx.moveTo(cx + half - br, cy + half); ctx.lineTo(cx + half, cy + half); ctx.lineTo(cx + half, cy + half - br);
         ctx.stroke();
 
-        ctx.fillStyle = '#ffb703';
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 62 + bob);
-        ctx.lineTo(cx - 12, cy - 82 + bob);
-        ctx.lineTo(cx + 12, cy - 82 + bob);
-        ctx.closePath();
-        ctx.fill();
+        // Objective label
+        ctx.font = '800 18px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(4, 9, 20, 0.9)';
+        ctx.lineWidth = 4.5;
+        ctx.strokeText('OBJECTIVE: SECURE CARGO', cx, cy - half - 22);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText('OBJECTIVE: SECURE CARGO', cx, cy - half - 22);
         ctx.restore();
       } else if (tutorial.step === 3 && cargo.attached) {
-        // Soft pulsing beacon ring & chevron toward the green Delivery Pad
+        // Dotted trajectory arc from drone to pad with moving chevrons + distance readout
         const pad = level.deliveryPad;
         const px = pad.x + pad.w * 0.5 - cam.x;
-        const py = pad.y - 22 - cam.y;
-        const bob = Math.sin(globalTime * 5.2) * 8;
-
-        ctx.save();
-        ctx.strokeStyle = `rgba(0, 245, 155, ${0.42 + pulse * 0.45})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.ellipse(px, pad.y - cam.y + 8, pad.w * 0.58 + pulse * 12, 26 + pulse * 6, 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Bobbing pointer above delivery zone
-        ctx.fillStyle = '#00f59b';
-        ctx.beginPath();
-        ctx.moveTo(px, py - 95 + bob);
-        ctx.lineTo(px - 14, py - 118 + bob);
-        ctx.lineTo(px + 14, py - 118 + bob);
-        ctx.closePath();
-        ctx.fill();
-
-        // Gentle dashed guiding line from drone toward pad center
+        const py = pad.y - 16 - cam.y;
         const dsx = drone.x - cam.x;
         const dsy = drone.y - cam.y;
-        if (Math.hypot(px - dsx, py - dsy) > 120) {
-          ctx.strokeStyle = `rgba(0, 245, 155, ${0.22 + pulse * 0.16})`;
-          ctx.lineWidth = 2;
-          ctx.setLineDash([7, 9]);
+        const distPx = Math.hypot((pad.x + pad.w * 0.5) - drone.x, (pad.y - 20) - drone.y);
+        const distMeters = Math.max(0, Math.round(distPx / 18));
+
+        ctx.save();
+        // Pulsing ring around Delivery Pad
+        ctx.strokeStyle = `rgba(0, 245, 155, ${0.42 + pulse * 0.48})`;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(px, pad.y - cam.y + 8, pad.w * 0.62 + pulse * 14, 28 + pulse * 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Trajectory arc arching cleanly above obstacles
+        if (distPx > 95) {
+          const ctrlX = (dsx + px) * 0.5;
+          const ctrlY = Math.min(dsy, py) - Math.min(260, distPx * 0.38);
+
+          ctx.strokeStyle = `rgba(0, 245, 155, ${0.38 + pulse * 0.25})`;
+          ctx.lineWidth = 2.6;
+          ctx.setLineDash([4, 9]);
+          ctx.lineDashOffset = -globalTime * 34;
           ctx.beginPath();
           ctx.moveTo(dsx, dsy);
-          ctx.lineTo(px, py - 34);
+          ctx.quadraticCurveTo(ctrlX, ctrlY, px, py - 24);
           ctx.stroke();
           ctx.setLineDash([]);
+
+          // Animated chevron markers traveling along the arc
+          const chevronCount = 4;
+          for (let i = 0; i < chevronCount; i++) {
+            const t = ((globalTime * 0.48 + i / chevronCount) % 1);
+            const inv = 1 - t;
+            const ax = inv * inv * dsx + 2 * inv * t * ctrlX + t * t * px;
+            const ay = inv * inv * dsy + 2 * inv * t * ctrlY + t * t * (py - 24);
+            const tx = 2 * inv * (ctrlX - dsx) + 2 * t * (px - ctrlX);
+            const ty = 2 * inv * (ctrlY - dsy) + 2 * t * ((py - 24) - ctrlY);
+            const tang = Math.atan2(ty, tx);
+
+            ctx.save();
+            ctx.translate(ax, ay);
+            ctx.rotate(tang);
+            ctx.globalAlpha = Math.sin(t * Math.PI);
+            ctx.strokeStyle = '#00f59b';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-7, -7);
+            ctx.lineTo(5, 0);
+            ctx.lineTo(-7, 7);
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.globalAlpha = 1;
         }
+
+        // Target label + live DISTANCE readout
+        const labelX = clamp(px, 128, viewW - 128);
+        const labelY = clamp(py - 118, 175, viewH - 90);
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(4, 9, 20, 0.9)';
+        ctx.lineWidth = 4.5;
+        ctx.font = '900 18px system-ui, sans-serif';
+        ctx.strokeText('TARGET: DELIVERY ZONE', labelX, labelY);
+        ctx.fillStyle = '#5effc3';
+        ctx.fillText('TARGET: DELIVERY ZONE', labelX, labelY);
+
+        ctx.font = '800 18px system-ui, sans-serif';
+        ctx.strokeText(`DISTANCE: ${distMeters}m`, labelX, labelY + 24);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText(`DISTANCE: ${distMeters}m`, labelX, labelY + 24);
         ctx.restore();
       }
     }
