@@ -4,18 +4,25 @@ A lightweight, single-file HTML5/JavaScript anti-gravity delivery game built for
 
 ---
 
-## How to Play (Quick Tutorial)
+## How to Play (Interactive Tutorial)
 
-1. **Click `PLAY`** on the start screen to launch **Level 1: Tutorial**.
-2. **Grab the Cargo**: Your drone spawns hovering just above the floating fragile package on the cyan **START** pad. Drift down or fly near it to snap on the magnetic tether (`CARGO LOCKED`).
-3. **Blast to Fly (Recoil Propulsion)**: There are **no** thrust or movement keys. Aim your cursor where you want to shoot and **click/tap** (or hold) to fire. Firing pushes the drone in the **exact opposite direction**.
-   - Fire **straight down** to rise upward.
-   - Fire **down-left** to glide up and to the right.
-   - Fire **opposite your drift** to brake and cushion your landing!
-   - A faint dashed **green arrow behind your drone** previews the recoil push direction.
-4. **Watch Your Energy**: Every shot consumes a sliver of battery (`3.8%`). Hover inside the dashed ring of a glowing cyan **Energy Node** to rapidly recharge (`+40%/s`). A slow emergency trickle also kicks in after a brief pause so you can never get permanently stuck.
-5. **Dodge Hazards**: Navigate narrow neon tunnels, wait out blinking **Laser Gates** (they telegraph with a dashed warning line before activating), dodge **Moving Hazard Blocks**, and sling-shot around swirling **Gravity Wells**.
-6. **Land Gently on the Delivery Zone**: Carry your cargo into the glowing emerald green **DELIVERY ZONE** pad and hold steady for ~`0.32s` until the landing bar fills.
+On your first visit to **Level 1**, a lightweight, non-blocking **3-step floating pill tutorial** guides you live while you play (you can press **`SKIP`** anytime, or replay it anytime via the **`? How to Play`** button on the start screen; completion is saved under `recoil_courier_tutorial_done`):
+
+1. **Step 1 — Aim & Blast** (highlighted dashed recoil arrow behind your drone)
+   - *Desktop*: `"Aim & CLICK to blast (recoil pushes you back!)"`
+   - *Mobile*: `"Drag to Aim • Tap FIRE to blast!"`
+   - *Completes*: Fire 1 shot.
+2. **Step 2 — Grab Cargo** (pulsing ring & arrow over the floating package)
+   - `"Fly into the cargo box to attach it"`
+   - *Completes*: Cargo attaches to your springy tether (automatically skipped if already attached).
+3. **Step 3 — Safe Landing** (pulsing beacon & guide line to the green pad)
+   - `"Land gently on the green pad — don't slam!"`
+   - *Completes*: Hold steady inside the **DELIVERY ZONE** pad until the landing bar fills.
+
+### Quick Flight Tips
+- Fire **straight down** to rise upward, **down-left** to glide up-right, and **opposite your drift** to brake.
+- Every shot consumes `3.8%` battery. Hover inside the dashed ring of a glowing cyan **Energy Node** to rapidly recharge (`+40%/s`).
+- Blinking **Laser Gates** telegraph with a dashed warning line before activating.
 
 > **Tip:** The fragile package hangs on a springy tether below your drone—sharp whips and hard wall slams will chip away at its integrity. Smooth, pulsed shots keep it safe and earn a higher Integrity Bonus!
 

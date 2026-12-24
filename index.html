@@ -362,6 +362,91 @@
       bottom: calc(var(--safe-bottom) + 118px);
     }
 
+    /* Interactive 3-Step Tutorial Floating Pill (below fixed top bar) */
+    #tutorial-banner {
+      position: fixed;
+      top: calc(var(--safe-top) + 52px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 44;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      max-width: min(92vw, 490px);
+      padding: 6px 8px 6px 13px;
+      border-radius: 99px;
+      border: 1.5px solid rgba(0, 229, 255, 0.72);
+      background: rgba(6, 13, 28, 0.92);
+      color: #eef8ff;
+      font-size: clamp(11px, 1.35vw, 13px);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.25;
+      pointer-events: none;
+      will-change: transform, opacity;
+      opacity: 0;
+    }
+
+    #tutorial-banner.visible {
+      display: flex;
+    }
+
+    #tutorial-step-badge {
+      flex-shrink: 0;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(0, 229, 255, 0.2);
+      border: 1px solid rgba(0, 229, 255, 0.55);
+      color: var(--accent-cyan);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+
+    #tutorial-text {
+      text-align: center;
+    }
+
+    #btn-tutorial-skip {
+      flex-shrink: 0;
+      pointer-events: auto;
+      min-height: 28px;
+      padding: 0 10px;
+      border-radius: 99px;
+      border: 1px solid rgba(154, 179, 209, 0.5);
+      background: rgba(255, 255, 255, 0.08);
+      color: #d7e6f9;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    #btn-tutorial-skip:hover {
+      background: rgba(255, 42, 109, 0.24);
+      border-color: rgba(255, 42, 109, 0.72);
+      color: #ffffff;
+    }
+
+    @media (max-width: 767px) and (orientation: portrait) {
+      #tutorial-banner {
+        top: calc(var(--safe-top) + 126px);
+        max-width: calc(100vw - 24px);
+      }
+    }
+
+    .btn.how-to {
+      min-width: auto;
+      padding: 11px 16px;
+      border-color: rgba(0, 229, 255, 0.55);
+      background: rgba(0, 229, 255, 0.1);
+      color: #aef4ff;
+      font-size: clamp(12px, 1.35vw, 15px);
+    }
+
     #hud-status-banner.visible {
       opacity: 1;
     }
@@ -722,6 +807,11 @@
   </header>
 
   <div id="rotate-hint">↻ Rotate for best view</div>
+  <div id="tutorial-banner" role="status" aria-live="polite">
+    <span id="tutorial-step-badge">1/3</span>
+    <span id="tutorial-text"></span>
+    <button id="btn-tutorial-skip" type="button" aria-label="Skip Tutorial">SKIP</button>
+  </div>
   <div id="hud-status-banner"></div>
 
   <!-- Mobile-only Thumb Controls (hidden completely in desktop mode) -->
@@ -756,6 +846,7 @@
       <div id="start-high-score" class="high-score-badge">BEST SCORE: 0</div>
       <div class="btn-row">
         <button id="btn-play" class="btn primary" type="button">PLAY</button>
+        <button id="btn-how-to-play" class="btn how-to" type="button" aria-label="How to Play Tutorial">? How to Play</button>
       </div>
     </div>
   </div>
@@ -861,6 +952,7 @@
     let viewW = BASE_DESIGN_W;
     let viewH = BASE_DESIGN_H;
     const HIGH_SCORE_KEY = 'recoil_courier_high_score';
+    const TUTORIAL_DONE_KEY = 'recoil_courier_tutorial_done';
 
     // Core Physics Constants (dt-independent across 60/120/144/165Hz)
     const GRAVITY = 210;
@@ -909,6 +1001,10 @@
     const hudScore = document.getElementById('hud-score');
     const hudTime = document.getElementById('hud-time');
     const hudStatusBanner = document.getElementById('hud-status-banner');
+    const tutorialBanner = document.getElementById('tutorial-banner');
+    const tutorialStepBadge = document.getElementById('tutorial-step-badge');
+    const tutorialText = document.getElementById('tutorial-text');
+    const btnTutorialSkip = document.getElementById('btn-tutorial-skip');
     const touchAimPad = document.getElementById('touch-aim-pad');
     const touchAimKnob = document.getElementById('touch-aim-knob');
     const touchFireBtn = document.getElementById('touch-fire-btn');
@@ -959,6 +1055,10 @@
       body.classList.toggle('mode-mobile', inputMode === 'mobile');
       body.classList.toggle('mode-desktop', inputMode === 'desktop');
 
+      if (tutorial.active && tutorial.step === 1) {
+        tutorialText.textContent = getTutorialCopy(1);
+      }
+
       // Adaptive viewport framing:
       // - Desktop / landscape: locked 1280x720 (16:9) design resolution
       // - Portrait phones (< 768px): match full 100dvh aspect cleanly with comfortable zoom
@@ -994,6 +1094,22 @@
     function setHighScore(score) {
       try {
         localStorage.setItem(HIGH_SCORE_KEY, String(Math.max(0, Math.round(score))));
+      } catch {
+        // Ignore storage errors inside restricted environments
+      }
+    }
+
+    function isTutorialDone() {
+      try {
+        return localStorage.getItem(TUTORIAL_DONE_KEY) === '1';
+      } catch {
+        return false;
+      }
+    }
+
+    function markTutorialDone() {
+      try {
+        localStorage.setItem(TUTORIAL_DONE_KEY, '1');
       } catch {
         // Ignore storage errors inside restricted environments
       }
@@ -1372,6 +1488,45 @@
         } else {
           visualFX.padGlowScale = 1.45;
         }
+      },
+
+      showTutorialBanner(animateIn = true) {
+        tutorialBanner.classList.add('visible');
+        if (window.gsap) {
+          window.gsap.killTweensOf(tutorialBanner);
+          if (animateIn) {
+            window.gsap.fromTo(
+              tutorialBanner,
+              { opacity: 0, y: -14 },
+              { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out' }
+            );
+          } else {
+            window.gsap.fromTo(
+              tutorialBanner,
+              { opacity: 0.25, y: -6 },
+              { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' }
+            );
+          }
+        } else {
+          tutorialBanner.style.opacity = '1';
+          tutorialBanner.style.transform = 'translateX(-50%) translateY(0px)';
+        }
+      },
+
+      hideTutorialBanner() {
+        if (window.gsap) {
+          window.gsap.killTweensOf(tutorialBanner);
+          window.gsap.to(tutorialBanner, {
+            opacity: 0,
+            y: -12,
+            duration: 0.22,
+            ease: 'power2.in',
+            onComplete: () => tutorialBanner.classList.remove('visible')
+          });
+        } else {
+          tutorialBanner.classList.remove('visible');
+          tutorialBanner.style.opacity = '0';
+        }
       }
     };
 
@@ -1589,6 +1744,40 @@
     let hitstopTimer = 0;
     let endScreenDelay = 0;
     let pendingEndStats = null;
+
+    // Interactive 3-step Level 1 Tutorial state (0 = inactive, 1..3 = active step)
+    const tutorial = {
+      active: false,
+      step: 0,
+      forceOnce: false
+    };
+
+    function getTutorialCopy(step) {
+      if (step === 1) {
+        return inputMode === 'mobile'
+          ? 'Drag to Aim • Tap FIRE to blast!'
+          : 'Aim & CLICK to blast (recoil pushes you back!)';
+      }
+      if (step === 2) return 'Fly into the cargo box to attach it';
+      if (step === 3) return "Land gently on the green pad — don't slam!";
+      return '';
+    }
+
+    function setTutorialStep(step, isFirstShow = false) {
+      tutorial.active = true;
+      tutorial.step = step;
+      tutorialStepBadge.textContent = `${step}/3`;
+      tutorialText.textContent = getTutorialCopy(step);
+      FX.showTutorialBanner(isFirstShow);
+    }
+
+    function endTutorial(persist = true) {
+      if (persist) markTutorialDone();
+      tutorial.active = false;
+      tutorial.step = 0;
+      tutorial.forceOnce = false;
+      FX.hideTutorialBanner();
+    }
 
     const cam = { x: 0, y: 0 };
 
@@ -1814,7 +2003,18 @@
       hudLevel.textContent = `${currentLevelIdx + 1}/${LEVELS.length}`;
       hudLevelName.textContent = level.name;
       updateHUD();
-      setBanner('GRAB CARGO TO BEGIN', '');
+
+      // Activate 3-step tutorial automatically on first visit to Level 1 (or when forced via "?" button)
+      if (currentLevelIdx === 0 && (tutorial.forceOnce || !isTutorialDone())) {
+        setTutorialStep(1, true);
+        setBanner('');
+      } else {
+        tutorial.active = false;
+        tutorial.step = 0;
+        tutorialBanner.classList.remove('visible');
+        tutorialBanner.style.opacity = '0';
+        setBanner('GRAB CARGO TO BEGIN', '');
+      }
     }
 
     // =========================================================================
@@ -1835,6 +2035,11 @@
 
       if (newState !== 'playing') {
         setBanner('');
+        tutorialBanner.classList.remove('visible');
+      } else if (tutorial.active && tutorial.step >= 1) {
+        tutorialStepBadge.textContent = `${tutorial.step}/3`;
+        tutorialText.textContent = getTutorialCopy(tutorial.step);
+        FX.showTutorialBanner(true);
       }
 
       if (newState === 'start') {
@@ -1859,9 +2064,10 @@
       }
     }
 
-    function startNewGame() {
+    function startNewGame(forceTutorial = false) {
       Sound.unlock();
       Sound.click();
+      tutorial.forceOnce = forceTutorial === true;
       loadLevel(0, false);
       setState('playing');
     }
@@ -1936,7 +2142,10 @@
       input.pointerY = p.y;
       input.pointerDown = true;
       input.usingKeyboardAim = false;
-      if (gameState === 'playing') tryFire(false);
+      if (gameState === 'playing') {
+        drone.aimAngle = Math.atan2((p.y + cam.y) - drone.y, (p.x + cam.x) - drone.x);
+        tryFire(false);
+      }
     });
 
     window.addEventListener('pointerup', (e) => {
@@ -2008,7 +2217,10 @@
       if (touchFireBtn.setPointerCapture) {
         try { touchFireBtn.setPointerCapture(e.pointerId); } catch {}
       }
-      if (gameState === 'playing') tryFire(false);
+      if (gameState === 'playing') {
+        drone.aimAngle = input.aimAngleMobile;
+        tryFire(false);
+      }
     });
 
     function releaseFireBtn(e) {
@@ -2082,12 +2294,19 @@
       e.stopPropagation();
       togglePause();
     });
-    document.getElementById('btn-play').addEventListener('click', startNewGame);
+    document.getElementById('btn-play').addEventListener('click', () => startNewGame(false));
+    document.getElementById('btn-how-to-play').addEventListener('click', () => startNewGame(true));
     document.getElementById('btn-resume').addEventListener('click', togglePause);
     document.getElementById('btn-pause-restart').addEventListener('click', retryLevel);
     document.getElementById('btn-next-level').addEventListener('click', nextLevel);
     document.getElementById('btn-retry').addEventListener('click', retryLevel);
-    document.getElementById('btn-play-again').addEventListener('click', startNewGame);
+    document.getElementById('btn-play-again').addEventListener('click', () => startNewGame(false));
+    btnTutorialSkip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      Sound.unlock();
+      Sound.click();
+      endTutorial(true);
+    });
 
     // =========================================================================
     // FIRING & RECOIL PROPULSION
@@ -2134,6 +2353,11 @@
 
       FX.shake(4.2, 0.14);
       Sound.shoot();
+
+      // Advance tutorial Step 1 -> Step 2 (or Step 3 if cargo already grabbed!)
+      if (tutorial.active && tutorial.step === 1) {
+        setTutorialStep(cargo.attached ? 3 : 2, false);
+      }
     }
 
     // =========================================================================
@@ -2239,6 +2463,11 @@
       Sound.deliver();
       FX.pulsePadGlow();
       FX.shake(5, 0.18);
+
+      // Complete tutorial Step 3 and persist completion
+      if (tutorial.active || (currentLevelIdx === 0 && !isTutorialDone())) {
+        endTutorial(true);
+      }
 
       const pad = level.deliveryPad;
       const cx = pad.x + pad.w * 0.5;
@@ -2433,11 +2662,11 @@
         for (let s = 0; s < subSteps; s++) stepPhysics(sdt);
       }
 
-      // Status banner
+      // Status banner (avoid duplicating active tutorial instructions)
       if (cargo.delivered) setBanner('DELIVERY COMPLETE!', 'good');
       else if (cargo.shattered) setBanner('CARGO SHATTERED!', 'warn');
       else if (drone.energy < 18) setBanner('LOW ENERGY — HOVER NEAR CYAN NODE', 'warn');
-      else if (!cargo.attached) setBanner('GRAB CARGO ON START PAD', '');
+      else if (!cargo.attached && !tutorial.active) setBanner('GRAB CARGO ON START PAD', '');
       else if (deliveryHold > 0.02) setBanner('HOLD STEADY — LOCKING DELIVERY...', 'good');
       else if (drone.chargingNode && drone.energy < 98) setBanner('RECHARGING ENERGY...', '');
       else setBanner('');
@@ -2536,6 +2765,9 @@
           Sound.pickup();
           emitRing(cargo.x, cargo.y, '#ffb703', 58, 0.3);
           FX.spawnPopup(cargo.x, cargo.y - 30, 'CARGO LOCKED', '#00e5ff', 20, 0.85);
+          if (tutorial.active && tutorial.step === 2) {
+            setTutorialStep(3, false);
+          }
         }
       }
 
@@ -2679,6 +2911,7 @@
       ctx.restore();
 
       if (gameState === 'playing' && !cargo.delivered && !cargo.shattered) {
+        drawTutorialGuides();
         drawOffscreenIndicator();
         drawAimReticle();
       }
@@ -3148,6 +3381,105 @@
         ctx.strokeText(p.text, 0, 0);
         ctx.fillStyle = p.color;
         ctx.fillText(p.text, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    function drawTutorialGuides() {
+      if (!tutorial.active) return;
+      const pulse = 0.5 + 0.5 * Math.sin(globalTime * 5.2);
+
+      if (tutorial.step === 1) {
+        // Highlighted dashed recoil vector pointing OPPOSITE the drone's aim
+        const dx = drone.x - cam.x;
+        const dy = drone.y - cam.y;
+        const rx = -Math.cos(drone.aimAngle);
+        const ry = -Math.sin(drone.aimAngle);
+        const len = 76 + pulse * 16;
+        const ex = dx + rx * len;
+        const ey = dy + ry * len;
+
+        ctx.save();
+        ctx.strokeStyle = `rgba(0, 245, 155, ${0.65 + pulse * 0.3})`;
+        ctx.lineWidth = 3.5;
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = -globalTime * 36;
+        ctx.beginPath();
+        ctx.moveTo(dx + rx * 28, dy + ry * 28);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Glowing arrowhead
+        const headAng = Math.atan2(ry, rx);
+        ctx.translate(ex, ey);
+        ctx.rotate(headAng);
+        ctx.fillStyle = '#00f59b';
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.lineTo(-6, -8);
+        ctx.lineTo(-3, 0);
+        ctx.lineTo(-6, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (tutorial.step === 2 && !cargo.attached) {
+        // Pulsing ring + bobbing downward arrow over floating cargo box
+        const cx = cargo.x - cam.x;
+        const cy = cargo.y - cam.y;
+        const bob = Math.sin(globalTime * 6) * 6;
+
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 183, 3, ${0.55 + pulse * 0.4})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 44 + pulse * 10, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffb703';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 62 + bob);
+        ctx.lineTo(cx - 12, cy - 82 + bob);
+        ctx.lineTo(cx + 12, cy - 82 + bob);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (tutorial.step === 3 && cargo.attached) {
+        // Soft pulsing beacon ring & chevron toward the green Delivery Pad
+        const pad = level.deliveryPad;
+        const px = pad.x + pad.w * 0.5 - cam.x;
+        const py = pad.y - 22 - cam.y;
+        const bob = Math.sin(globalTime * 5.2) * 8;
+
+        ctx.save();
+        ctx.strokeStyle = `rgba(0, 245, 155, ${0.42 + pulse * 0.45})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(px, pad.y - cam.y + 8, pad.w * 0.58 + pulse * 12, 26 + pulse * 6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Bobbing pointer above delivery zone
+        ctx.fillStyle = '#00f59b';
+        ctx.beginPath();
+        ctx.moveTo(px, py - 95 + bob);
+        ctx.lineTo(px - 14, py - 118 + bob);
+        ctx.lineTo(px + 14, py - 118 + bob);
+        ctx.closePath();
+        ctx.fill();
+
+        // Gentle dashed guiding line from drone toward pad center
+        const dsx = drone.x - cam.x;
+        const dsy = drone.y - cam.y;
+        if (Math.hypot(px - dsx, py - dsy) > 120) {
+          ctx.strokeStyle = `rgba(0, 245, 155, ${0.22 + pulse * 0.16})`;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([7, 9]);
+          ctx.beginPath();
+          ctx.moveTo(dsx, dsy);
+          ctx.lineTo(px, py - 34);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
         ctx.restore();
       }
     }
