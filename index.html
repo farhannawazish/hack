@@ -1,0 +1,3142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Recoil Courier</title>
+  <style>
+    :root {
+      --bg-outer: #04060c;
+      --bg-panel: rgba(8, 13, 26, 0.9);
+      --border-cyan: #00e5ff;
+      --border-magenta: #ff2a6d;
+      --border-emerald: #00f59b;
+      --text-main: #eef6ff;
+      --text-dim: #9ab3d1;
+      --accent-cyan: #00e5ff;
+      --accent-magenta: #ff2a6d;
+      --accent-emerald: #00f59b;
+      --accent-amber: #ffb703;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-main);
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Responsive 16:9 Stage centered with dark bars */
+    #stage {
+      position: relative;
+      width: min(100vw, 177.7778vh);
+      height: min(100vh, 56.25vw);
+      background: #060914;
+      overflow: hidden;
+      box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.16);
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Global single Mute button (always accessible on Start, Playing, Pause, etc.) */
+    #btn-mute {
+      position: absolute;
+      top: 1.6%;
+      right: 1.4%;
+      z-index: 40;
+      min-width: 78px;
+      height: clamp(30px, 5.2%, 40px);
+      padding: 0 clamp(8px, 1.1%, 14px);
+      border-radius: 7px;
+      border: 1.5px solid rgba(0, 229, 255, 0.65);
+      background: rgba(6, 12, 24, 0.86);
+      color: var(--text-main);
+      font-size: clamp(11px, 1.35vw, 14px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    #btn-mute:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(0, 229, 255, 0.15);
+      transform: scale(1.04);
+    }
+
+    #btn-mute:active {
+      transform: scale(0.96);
+    }
+
+    #btn-mute.muted {
+      border-color: rgba(255, 42, 109, 0.75);
+      color: #ff8fb1;
+    }
+
+    /* In-game HUD */
+    #hud {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      display: none;
+    }
+
+    #hud.visible {
+      display: block;
+    }
+
+    .hud-top-left {
+      position: absolute;
+      top: 1.6%;
+      left: 1.4%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 34%;
+    }
+
+    .hud-chip-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .hud-pill {
+      background: rgba(6, 12, 24, 0.84);
+      border: 1.5px solid rgba(0, 229, 255, 0.42);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: clamp(11px, 1.3vw, 14px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .hud-pill .lbl {
+      color: var(--text-dim);
+      font-weight: 600;
+      margin-right: 4px;
+    }
+
+    .hud-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      background: rgba(6, 12, 24, 0.82);
+      border: 1.5px solid rgba(154, 179, 209, 0.28);
+      border-radius: 8px;
+      padding: 6px 9px;
+      min-width: clamp(175px, 21vw, 250px);
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .bar-label {
+      font-size: clamp(11px, 1.15vw, 12px);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      width: clamp(50px, 5.2vw, 62px);
+      color: var(--text-dim);
+    }
+
+    .bar-track {
+      flex: 1;
+      height: clamp(8px, 1.35vh, 11px);
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 99px;
+      transition: width 0.06s linear;
+    }
+
+    #bar-cargo {
+      background: linear-gradient(90deg, #ff2a6d, #ffb703 45%, #00f59b);
+    }
+
+    #bar-energy {
+      background: linear-gradient(90deg, #009dff, #00e5ff);
+    }
+
+    .bar-val {
+      font-size: clamp(11px, 1.15vw, 12px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      min-width: 34px;
+      text-align: right;
+      color: var(--text-main);
+    }
+
+    .hud-top-center {
+      position: absolute;
+      top: 1.6%;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-score-box {
+      background: rgba(6, 12, 24, 0.84);
+      border: 1.5px solid rgba(0, 245, 155, 0.48);
+      border-radius: 7px;
+      padding: 4px 12px;
+      font-size: clamp(11px, 1.4vw, 15px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      will-change: transform;
+    }
+
+    .hud-score-box .accent {
+      color: var(--accent-emerald);
+    }
+
+    .hud-time-box {
+      background: rgba(6, 12, 24, 0.84);
+      border: 1.5px solid rgba(255, 183, 3, 0.48);
+      border-radius: 7px;
+      padding: 4px 11px;
+      font-size: clamp(11px, 1.35vw, 14px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      color: #ffd166;
+      white-space: nowrap;
+    }
+
+    #btn-pause {
+      position: absolute;
+      top: 1.6%;
+      right: calc(1.4% + clamp(86px, 9.2vw, 114px));
+      pointer-events: auto;
+      height: clamp(30px, 5.2%, 40px);
+      padding: 0 clamp(9px, 1.15%, 14px);
+      border-radius: 7px;
+      border: 1.5px solid rgba(255, 183, 3, 0.65);
+      background: rgba(6, 12, 24, 0.86);
+      color: #ffe08a;
+      font-size: clamp(11px, 1.3vw, 14px);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    #btn-pause:hover {
+      background: rgba(255, 183, 3, 0.16);
+      border-color: var(--accent-amber);
+      transform: scale(1.04);
+    }
+
+    #btn-pause:active {
+      transform: scale(0.96);
+    }
+
+    #hud-status-banner {
+      position: absolute;
+      bottom: 2.2%;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 14px;
+      border-radius: 99px;
+      background: rgba(6, 12, 24, 0.85);
+      border: 1.5px solid rgba(0, 229, 255, 0.45);
+      font-size: clamp(11px, 1.35vw, 14px);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #b8f3ff;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #hud-status-banner.visible {
+      opacity: 1;
+    }
+
+    #hud-status-banner.warn {
+      border-color: rgba(255, 42, 109, 0.85);
+      color: #ff9cb8;
+    }
+
+    #hud-status-banner.good {
+      border-color: rgba(0, 245, 155, 0.85);
+      color: #8affcf;
+    }
+
+    /* Overlay Screens */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 7, 15, 0.72);
+      padding: 2%;
+      opacity: 0;
+    }
+
+    .overlay.active {
+      display: flex;
+    }
+
+    .panel {
+      width: min(86%, 560px);
+      background: var(--bg-panel);
+      border: 2px solid rgba(0, 229, 255, 0.58);
+      border-radius: 16px;
+      padding: clamp(16px, 3.4%, 34px) clamp(18px, 4%, 40px);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(10px, 1.9vh, 18px);
+      will-change: transform, opacity;
+    }
+
+    .panel.emerald {
+      border-color: rgba(0, 245, 155, 0.7);
+    }
+
+    .panel.magenta {
+      border-color: rgba(255, 42, 109, 0.75);
+    }
+
+    .panel.amber {
+      border-color: rgba(255, 183, 3, 0.75);
+    }
+
+    .game-title {
+      font-size: clamp(26px, 5.2vw, 56px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      line-height: 1.04;
+      color: var(--text-main);
+      text-transform: uppercase;
+      text-shadow: 0 0 18px rgba(0, 229, 255, 0.55);
+    }
+
+    .game-title span {
+      color: var(--accent-cyan);
+    }
+
+    .panel-title {
+      font-size: clamp(22px, 4vw, 40px);
+      font-weight: 900;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    .panel-title.emerald { color: var(--accent-emerald); }
+    .panel-title.magenta { color: var(--accent-magenta); }
+    .panel-title.amber { color: var(--accent-amber); }
+    .panel-title.cyan { color: var(--accent-cyan); }
+
+    .tagline {
+      font-size: clamp(12px, 1.75vw, 17px);
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--accent-emerald);
+      text-transform: uppercase;
+    }
+
+    .instructions {
+      font-size: clamp(11px, 1.45vw, 15px);
+      line-height: 1.45;
+      color: #c6d7ee;
+      max-width: 480px;
+    }
+
+    .controls-hint {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      font-size: clamp(11px, 1.25vw, 13px);
+      color: var(--text-dim);
+    }
+
+    .kbd-chip {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(154, 179, 209, 0.35);
+      background: rgba(255, 255, 255, 0.06);
+      color: #dce9fa;
+      font-weight: 700;
+    }
+
+    .stat-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat-grid.three {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(154, 179, 209, 0.25);
+      border-radius: 10px;
+      padding: clamp(7px, 1.3vh, 12px) 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .stat-label {
+      font-size: clamp(11px, 1.2vw, 12px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-size: clamp(15px, 2.3vw, 24px);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+    }
+
+    .stat-value.emerald { color: var(--accent-emerald); }
+    .stat-value.amber { color: var(--accent-amber); }
+    .stat-value.cyan { color: var(--accent-cyan); }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 2px;
+    }
+
+    .btn {
+      min-width: clamp(128px, 18vw, 185px);
+      padding: clamp(10px, 1.7vh, 14px) clamp(18px, 2.6vw, 30px);
+      border-radius: 10px;
+      border: 2px solid var(--accent-cyan);
+      background: rgba(0, 229, 255, 0.16);
+      color: var(--text-main);
+      font-size: clamp(12px, 1.65vw, 18px);
+      font-weight: 900;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .btn:hover {
+      background: rgba(0, 229, 255, 0.3);
+      transform: scale(1.04);
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn.primary {
+      background: var(--accent-cyan);
+      color: #03111c;
+    }
+
+    .btn.primary:hover {
+      background: #4ef0ff;
+    }
+
+    .btn.emerald {
+      border-color: var(--accent-emerald);
+      background: var(--accent-emerald);
+      color: #021a11;
+    }
+
+    .btn.emerald:hover {
+      background: #49ffba;
+    }
+
+    .btn.magenta {
+      border-color: var(--accent-magenta);
+      background: rgba(255, 42, 109, 0.22);
+      color: #ffd6e3;
+    }
+
+    .btn.magenta:hover {
+      background: rgba(255, 42, 109, 0.38);
+    }
+
+    .btn.secondary {
+      border-color: rgba(154, 179, 209, 0.55);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-main);
+    }
+
+    .btn.secondary:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .high-score-badge {
+      font-size: clamp(11px, 1.3vw, 13px);
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      color: var(--accent-amber);
+      padding: 4px 12px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 183, 3, 0.45);
+      background: rgba(255, 183, 3, 0.09);
+    }
+  </style>
+  <!-- Local GSAP only (no CDN). Game safely falls back if gsap.min.js is absent. -->
+  <script src="./gsap.min.js"></script>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+    <!-- Single unified Mute/Unmute toggle -->
+    <button id="btn-mute" type="button" aria-label="Toggle Sound">🔊 SFX</button>
+
+    <!-- Active Gameplay HUD -->
+    <div id="hud">
+      <div class="hud-top-left">
+        <div class="hud-chip-row">
+          <div class="hud-pill"><span class="lbl">LVL</span><span id="hud-level">1/5</span> · <span id="hud-level-name">TUTORIAL</span></div>
+        </div>
+        <div class="hud-bars">
+          <div class="bar-row">
+            <span class="bar-label">CARGO</span>
+            <div class="bar-track"><div id="bar-cargo" class="bar-fill"></div></div>
+            <span id="val-cargo" class="bar-val">100%</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">ENERGY</span>
+            <div class="bar-track"><div id="bar-energy" class="bar-fill"></div></div>
+            <span id="val-energy" class="bar-val">100%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-top-center">
+        <div id="hud-score-box" class="hud-score-box">SCORE <span id="hud-score" class="accent">0</span></div>
+        <div class="hud-time-box">⏱ <span id="hud-time">0.0s</span></div>
+      </div>
+
+      <button id="btn-pause" type="button" aria-label="Pause Game">⏸ PAUSE</button>
+      <div id="hud-status-banner"></div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="screen-start" class="overlay active">
+      <div class="panel">
+        <div class="game-title">RECOIL <span>COURIER</span></div>
+        <div class="tagline">Blast To Fly • Deliver Cargo</div>
+        <p class="instructions">
+          Aim mouse &amp; <strong>CLICK</strong> to fire. Recoil pushes you the opposite way!
+          Land fragile cargo safely on glowing green landing pads.
+        </p>
+        <div class="controls-hint">
+          <span class="kbd-chip">Mouse / Touch: Aim &amp; Shoot</span>
+          <span class="kbd-chip">WASD / Arrows: Aim</span>
+          <span class="kbd-chip">Space / X: Fire</span>
+          <span class="kbd-chip">P / Esc: Pause</span>
+        </div>
+        <div id="start-high-score" class="high-score-badge">BEST SCORE: 0</div>
+        <div class="btn-row">
+          <button id="btn-play" class="btn primary" type="button">PLAY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Screen -->
+    <div id="screen-pause" class="overlay">
+      <div class="panel amber">
+        <div class="panel-title amber">PAUSED</div>
+        <p class="instructions">Delivery timer is frozen. Ready to resume?</p>
+        <div class="btn-row">
+          <button id="btn-resume" class="btn primary" type="button">RESUME</button>
+          <button id="btn-pause-restart" class="btn secondary" type="button">RESTART LEVEL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Win Screen -->
+    <div id="screen-level-win" class="overlay">
+      <div class="panel emerald">
+        <div class="panel-title emerald">DELIVERED!</div>
+        <div id="win-subtitle" class="tagline">Sector Clear</div>
+        <div class="stat-grid three">
+          <div class="stat-card">
+            <span class="stat-label">Delivery</span>
+            <span id="win-delivery" class="stat-value emerald">+100</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Time Bonus</span>
+            <span id="win-time-bonus" class="stat-value amber">+50</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Integrity</span>
+            <span id="win-integrity-bonus" class="stat-value cyan">+50</span>
+          </div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <span class="stat-label">Level Time</span>
+            <span id="win-time" class="stat-value">0.0s</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Score</span>
+            <span id="win-total-score" class="stat-value emerald">0</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-next-level" class="btn emerald" type="button">NEXT LEVEL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="screen-game-over" class="overlay">
+      <div class="panel magenta">
+        <div class="panel-title magenta">CARGO DESTROYED</div>
+        <p class="instructions">The fragile package shattered on impact. Fire opposite your drift to cushion landings!</p>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <span class="stat-label">Level</span>
+            <span id="go-level" class="stat-value">1 / 5</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Score</span>
+            <span id="go-score" class="stat-value">0</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-retry" class="btn magenta" type="button">RETRY LEVEL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory Screen -->
+    <div id="screen-victory" class="overlay">
+      <div class="panel emerald">
+        <div class="panel-title emerald">MASTER COURIER!</div>
+        <div class="tagline">All 5 Deliveries Complete</div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <span class="stat-label">Final Score</span>
+            <span id="vic-score" class="stat-value emerald">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">High Score</span>
+            <span id="vic-high-score" class="stat-value amber">0</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-play-again" class="btn emerald" type="button">PLAY AGAIN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // CONSTANTS & DESIGN RESOLUTION (16:9 locked 1280x720)
+    // =========================================================================
+    const DESIGN_W = 1280;
+    const DESIGN_H = 720;
+    const HIGH_SCORE_KEY = 'recoil_courier_high_score';
+
+    // Core Physics Constants (tuned for dt-independent 60/120/144/165Hz feel)
+    const GRAVITY = 210;
+    const RECOIL_IMPULSE = 240;
+    const MAX_DRONE_SPEED = 560;
+    const MAX_CARGO_SPEED = 640;
+    const DRONE_R = 18;
+    const CARGO_HALF = 15;
+    const ROPE_REST = 58;
+    const ROPE_MAX_STRETCH = 126;
+    const ROPE_STIFFNESS = 18.5;
+    const ROPE_DAMPING = 5.4;
+    const GRAB_RADIUS = 86;
+    const DRONE_DRAG_60 = 0.992;
+    const CARGO_DRAG_60 = 0.991;
+    const FIRE_COOLDOWN = 0.145;
+    const ENERGY_COST = 3.8;
+    const NODE_RECHARGE_RADIUS = 148;
+    const NODE_RECHARGE_RATE = 40;
+    const EMERGENCY_TRICKLE_RATE = 4.2;
+    const EMERGENCY_DELAY = 0.75;
+    const SAFE_IMPACT_SPEED = 145;
+    const MAX_SINGLE_BUMP_DMG = 32;
+    const CARGO_DAMAGE_COOLDOWN = 0.24;
+    const LASER_DMG = 22;
+    const LASER_IFRAME = 0.5;
+    const DELIVERY_HOLD_TIME = 0.32;
+    const LASER_WARN_TIME = 0.6;
+
+    // =========================================================================
+    // DOM REFERENCES
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const btnMute = document.getElementById('btn-mute');
+    const btnPause = document.getElementById('btn-pause');
+    const hud = document.getElementById('hud');
+    const hudLevel = document.getElementById('hud-level');
+    const hudLevelName = document.getElementById('hud-level-name');
+    const barCargo = document.getElementById('bar-cargo');
+    const valCargo = document.getElementById('val-cargo');
+    const barEnergy = document.getElementById('bar-energy');
+    const valEnergy = document.getElementById('val-energy');
+    const hudScoreBox = document.getElementById('hud-score-box');
+    const hudScore = document.getElementById('hud-score');
+    const hudTime = document.getElementById('hud-time');
+    const hudStatusBanner = document.getElementById('hud-status-banner');
+
+    const screens = {
+      start: document.getElementById('screen-start'),
+      pause: document.getElementById('screen-pause'),
+      level_win: document.getElementById('screen-level-win'),
+      game_over: document.getElementById('screen-game-over'),
+      victory: document.getElementById('screen-victory')
+    };
+
+    const startHighScore = document.getElementById('start-high-score');
+    const winSubtitle = document.getElementById('win-subtitle');
+    const winDelivery = document.getElementById('win-delivery');
+    const winTimeBonus = document.getElementById('win-time-bonus');
+    const winIntegrityBonus = document.getElementById('win-integrity-bonus');
+    const winTime = document.getElementById('win-time');
+    const winTotalScore = document.getElementById('win-total-score');
+    const goLevel = document.getElementById('go-level');
+    const goScore = document.getElementById('go-score');
+    const vicScore = document.getElementById('vic-score');
+    const vicHighScore = document.getElementById('vic-high-score');
+
+    // =========================================================================
+    // STORAGE (safe for restricted iframes)
+    // =========================================================================
+    function getHighScore() {
+      try {
+        const val = parseInt(localStorage.getItem(HIGH_SCORE_KEY), 10);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      } catch {
+        return 0;
+      }
+    }
+
+    function setHighScore(score) {
+      try {
+        localStorage.setItem(HIGH_SCORE_KEY, String(Math.max(0, Math.round(score))));
+      } catch {
+        // Ignore storage errors inside restricted environments
+      }
+    }
+
+    // =========================================================================
+    // UNIFIED WEB AUDIO SYNTHESIZER (100% self-contained, zero external files)
+    // =========================================================================
+    const Sound = (() => {
+      let ac = null;
+      let muted = false;
+      let noiseBuffer = null;
+      let lastChargeBeep = 0;
+
+      function ensureContext() {
+        if (!ac) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          ac = new AudioCtx();
+          // Pre-build a short white-noise buffer for blasts/impacts/shatter
+          const len = Math.floor(ac.sampleRate * 0.45);
+          noiseBuffer = ac.createBuffer(1, len, ac.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        }
+        return ac;
+      }
+
+      function unlock() {
+        const ctxA = ensureContext();
+        if (ctxA && ctxA.state === 'suspended' && !document.hidden) {
+          ctxA.resume().catch(() => {});
+        }
+      }
+
+      function suspend() {
+        if (ac && ac.state === 'running') {
+          ac.suspend().catch(() => {});
+        }
+      }
+
+      function toggleMute() {
+        muted = !muted;
+        btnMute.textContent = muted ? '🔇 OFF' : '🔊 SFX';
+        btnMute.classList.toggle('muted', muted);
+        if (!muted) {
+          unlock();
+          click();
+        }
+        return muted;
+      }
+
+      function isMuted() { return muted; }
+
+      function click() {
+        if (muted || !ac || ac.state !== 'running') return;
+        const t = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, t);
+        osc.frequency.exponentialRampToValueAtTime(1240, t + 0.045);
+        gain.gain.setValueAtTime(0.09, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(t);
+        osc.stop(t + 0.07);
+      }
+
+      function shoot() {
+        if (muted || !ac || ac.state !== 'running') return;
+        const t = ac.currentTime;
+        // Frequency sweep punch
+        const osc = ac.createOscillator();
+        const oGain = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340, t);
+        osc.frequency.exponentialRampToValueAtTime(68, t + 0.13);
+        oGain.gain.setValueAtTime(0.22, t);
+        oGain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        osc.connect(oGain);
+        oGain.connect(ac.destination);
+        osc.start(t);
+        osc.stop(t + 0.15);
+
+        // Filtered noise puff
+        if (noiseBuffer) {
+          const src = ac.createBufferSource();
+          src.buffer = noiseBuffer;
+          const filter = ac.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1800, t);
+          filter.frequency.exponentialRampToValueAtTime(380, t + 0.11);
+          filter.Q.value = 1.1;
+          const nGain = ac.createGain();
+          nGain.gain.setValueAtTime(0.14, t);
+          nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          src.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(ac.destination);
+          src.start(t);
+          src.stop(t + 0.13);
+        }
+      }
+
+      function bump(intensity = 0.5) {
+        if (muted || !ac || ac.state !== 'running') return;
+        const t = ac.currentTime;
+        const vol = Math.min(0.22, Math.max(0.04, intensity * 0.22));
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(130 + intensity * 40, t);
+        osc.frequency.exponentialRampToValueAtTime(42, t + 0.11);
+        gain.gain.setValueAtTime(vol, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(t);
+        osc.stop(t + 0.13);
+      }
+
+      function zap() {
+        if (muted || !ac || ac.state !== 'running') return;
+        const t = ac.currentTime;
+        const osc = ac.createOscillator();
+        const osc2 = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sawtooth';
+        osc2.type = 'square';
+        osc.frequency.setValueAtTime(210, t);
+        osc.frequency.linearRampToValueAtTime(95, t + 0.2);
+        osc2.frequency.setValueAtTime(175, t);
+        osc2.frequency.linearRampToValueAtTime(58, t + 0.2);
+        gain.gain.setValueAtTime(0.15, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(gain);
+        osc2.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(t);
+        osc2.start(t);
+        osc.stop(t + 0.23);
+        osc2.stop(t + 0.23);
+      }
+
+      function pickup() {
+        if (muted || !ac || ac.state !== 'running') return;
+        const t = ac.currentTime;
+        [523.25, 783.99].forEach((freq, i) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sine';
+          const st = t + i * 0.055;
+          osc.frequency.setValueAtTime(freq, st);
+          gain.gain.setValueAtTime(0.12, st);
+          gain.gain.exponentialRampToValueAtTime(0.001, st + 0.12);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(st);
+          osc.stop(st + 0.13);
+        });
+      }
+
+      function chargeTick(nowSec) {
+        if (muted || !ac || ac.state !== 'running') return;
+        if (nowSec - lastChargeBeep < 0.22) return;
+        lastChargeBeep = nowSec;
+        const t = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(940, t);
+        osc.frequency.exponentialRampToValueAtTime(1320, t + 0.06);
+        gain.gain.setValueAtTime(0.028, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(t);
+        osc.stop(t + 0.08);
+      }
+
+      function deliver() {
+        if (muted || !ac || ac.state !== 'running') return;
+        const t = ac.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'triangle';
+          const st = t + idx * 0.085;
+          osc.frequency.setValueAtTime(freq, st);
+          gain.gain.setValueAtTime(0.16, st);
+          gain.gain.exponentialRampToValueAtTime(0.001, st + 0.28);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(st);
+          osc.stop(st + 0.3);
+        });
+      }
+
+      function shatter() {
+        if (muted || !ac || ac.state !== 'running') return;
+        const t = ac.currentTime;
+        if (noiseBuffer) {
+          const src = ac.createBufferSource();
+          src.buffer = noiseBuffer;
+          const filter = ac.createBiquadFilter();
+          filter.type = 'highpass';
+          filter.frequency.setValueAtTime(900, t);
+          const gain = ac.createGain();
+          gain.gain.setValueAtTime(0.24, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ac.destination);
+          src.start(t);
+          src.stop(t + 0.4);
+        }
+        [360, 230, 130].forEach((f, i) => {
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = 'sawtooth';
+          const st = t + i * 0.07;
+          osc.frequency.setValueAtTime(f, st);
+          osc.frequency.exponentialRampToValueAtTime(f * 0.45, st + 0.19);
+          g.gain.setValueAtTime(0.1, st);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.2);
+          osc.connect(g);
+          g.connect(ac.destination);
+          osc.start(st);
+          osc.stop(st + 0.22);
+        });
+      }
+
+      return { unlock, suspend, toggleMute, isMuted, click, shoot, bump, zap, pickup, chargeTick, deliver, shatter };
+    })();
+
+    // =========================================================================
+    // GSAP JUICE & POLISH ADAPTER (with zero-error fallback when gsap missing)
+    // =========================================================================
+    const hasGSAP = () => typeof window.gsap !== 'undefined' && window.gsap !== null;
+
+    const cameraShake = { x: 0, y: 0 };
+    const visualFX = { padGlowScale: 1, fallbackShakeMag: 0, fallbackShakeTimer: 0 };
+    let popups = [];
+
+    const FX = {
+      shake(magnitude = 6, duration = 0.22) {
+        if (hasGSAP()) {
+          window.gsap.killTweensOf(cameraShake);
+          const steps = Math.max(3, Math.round(duration / 0.032));
+          const tl = window.gsap.timeline();
+          for (let i = 0; i < steps; i++) {
+            const decay = 1 - i / steps;
+            const ang = Math.random() * Math.PI * 2;
+            const amp = magnitude * decay;
+            tl.to(cameraShake, {
+              x: Math.cos(ang) * amp,
+              y: Math.sin(ang) * amp,
+              duration: duration / (steps + 1),
+              ease: 'power1.out'
+            });
+          }
+          tl.to(cameraShake, { x: 0, y: 0, duration: 0.04, ease: 'power1.out' });
+        } else {
+          visualFX.fallbackShakeMag = Math.max(visualFX.fallbackShakeMag, magnitude);
+          visualFX.fallbackShakeTimer = Math.max(visualFX.fallbackShakeTimer, duration);
+        }
+      },
+
+      updateFallbackShake(dt) {
+        if (hasGSAP()) return;
+        if (visualFX.fallbackShakeTimer > 0) {
+          visualFX.fallbackShakeTimer = Math.max(0, visualFX.fallbackShakeTimer - dt);
+          const decay = visualFX.fallbackShakeTimer > 0 ? visualFX.fallbackShakeMag * Math.min(1, visualFX.fallbackShakeTimer * 5) : 0;
+          cameraShake.x = (Math.random() * 2 - 1) * decay;
+          cameraShake.y = (Math.random() * 2 - 1) * decay;
+          if (visualFX.fallbackShakeTimer <= 0) {
+            visualFX.fallbackShakeMag = 0;
+            cameraShake.x = 0;
+            cameraShake.y = 0;
+          }
+        }
+      },
+
+      spawnPopup(x, y, text, color = '#00f59b', size = 24, duration = 1.05) {
+        const p = { x, y, yOffset: 0, scale: 0.35, alpha: 1, text, color, size, age: 0, duration, gsapDriven: false };
+        popups.push(p);
+        if (hasGSAP()) {
+          p.gsapDriven = true;
+          const tl = window.gsap.timeline({
+            onComplete: () => {
+              const idx = popups.indexOf(p);
+              if (idx !== -1) popups.splice(idx, 1);
+            }
+          });
+          tl.to(p, { scale: 1.15, duration: 0.16, ease: 'back.out(2)' }, 0);
+          tl.to(p, { scale: 1.0, duration: 0.12, ease: 'power1.out' }, 0.16);
+          tl.to(p, { yOffset: -64, duration: duration, ease: 'power2.out' }, 0);
+          tl.to(p, { alpha: 0, duration: 0.32, ease: 'power1.in' }, Math.max(0.2, duration - 0.32));
+        }
+      },
+
+      updatePopups(dt) {
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const p = popups[i];
+          if (p.gsapDriven) continue;
+          p.age += dt;
+          const t = p.age / p.duration;
+          if (t >= 1) {
+            popups.splice(i, 1);
+            continue;
+          }
+          p.yOffset = -64 * (1 - Math.pow(1 - t, 2));
+          p.scale = t < 0.16 ? 0.35 + (t / 0.16) * 0.8 : 1.0 + Math.max(0, 0.15 * (1 - (t - 0.16) / 0.15));
+          p.alpha = t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1;
+        }
+      },
+
+      showOverlay(el) {
+        if (!el) return;
+        const panel = el.querySelector('.panel');
+        el.classList.add('active');
+        if (hasGSAP()) {
+          window.gsap.killTweensOf(el);
+          window.gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' });
+          if (panel) {
+            window.gsap.killTweensOf(panel);
+            window.gsap.fromTo(
+              panel,
+              { opacity: 0, y: 24, scale: 0.93 },
+              { opacity: 1, y: 0, scale: 1, duration: 0.28, ease: 'back.out(1.4)' }
+            );
+          }
+        } else {
+          el.style.opacity = '1';
+          if (panel) {
+            panel.style.opacity = '1';
+            panel.style.transform = 'translateY(0) scale(1)';
+          }
+        }
+      },
+
+      hideOverlay(el) {
+        if (!el) return;
+        const panel = el.querySelector('.panel');
+        if (hasGSAP()) {
+          window.gsap.killTweensOf(el);
+          if (panel) window.gsap.killTweensOf(panel);
+        }
+        el.classList.remove('active');
+        el.style.opacity = '0';
+        if (panel) {
+          panel.style.opacity = '1';
+          panel.style.transform = 'none';
+        }
+      },
+
+      pulseHudScore() {
+        if (!hasGSAP()) return;
+        window.gsap.killTweensOf(hudScoreBox);
+        window.gsap.fromTo(
+          hudScoreBox,
+          { scale: 1 },
+          { scale: 1.24, duration: 0.14, ease: 'power2.out', yoyo: true, repeat: 1 }
+        );
+      },
+
+      pulsePadGlow() {
+        if (hasGSAP()) {
+          window.gsap.killTweensOf(visualFX, 'padGlowScale');
+          window.gsap.fromTo(
+            visualFX,
+            { padGlowScale: 1 },
+            { padGlowScale: 1.9, duration: 0.45, ease: 'power2.out', yoyo: true, repeat: 1 }
+          );
+        } else {
+          visualFX.padGlowScale = 1.45;
+        }
+      }
+    };
+
+    // =========================================================================
+    // LEVEL DEFINITIONS (5 Escalating Levels — Carefully Verified Clearances)
+    // =========================================================================
+    // Note: Drone radius = 18, Cargo half = 15, Rope = 58 (~90px hang height)
+    // All passable corridors are >= 200px wide/tall for fair, thrilling flight.
+    const LEVELS = [
+      // LEVEL 1: TUTORIAL (Fits in single 1280x720 view)
+      {
+        name: 'TUTORIAL',
+        worldW: 1280,
+        worldH: 720,
+        parTime: 18,
+        startPad: { x: 110, y: 570, w: 150, h: 20 },
+        droneSpawn: { x: 185, y: 445 },
+        cargoSpawn: { x: 185, y: 540 },
+        deliveryPad: { x: 1020, y: 570, w: 160, h: 20 },
+        walls: [
+          // Outer frame
+          { x: 0, y: 0, w: 1280, h: 36 },
+          { x: 0, y: 684, w: 1280, h: 36 },
+          { x: 0, y: 36, w: 36, h: 648 },
+          { x: 1244, y: 36, w: 36, h: 648 },
+          // Center guiding arch hurdle (top gap = 314px)
+          { x: 560, y: 390, w: 160, h: 294 },
+          // Side shelf bumpers
+          { x: 36, y: 590, w: 280, h: 94 },
+          { x: 964, y: 590, w: 280, h: 94 }
+        ],
+        energyNodes: [
+          { x: 640, y: 230 }
+        ],
+        lasers: [],
+        movers: [],
+        gravityWells: []
+      },
+
+      // LEVEL 2: SHAFT BOUNCE
+      {
+        name: 'SHAFT BOUNCE',
+        worldW: 1820,
+        worldH: 920,
+        parTime: 28,
+        startPad: { x: 90, y: 780, w: 160, h: 20 },
+        droneSpawn: { x: 170, y: 655 },
+        cargoSpawn: { x: 170, y: 750 },
+        deliveryPad: { x: 1550, y: 780, w: 170, h: 20 },
+        walls: [
+          // Outer frame
+          { x: 0, y: 0, w: 1820, h: 36 },
+          { x: 0, y: 884, w: 1820, h: 36 },
+          { x: 0, y: 36, w: 36, h: 848 },
+          { x: 1784, y: 36, w: 36, h: 848 },
+          // Left shaft wall forcing climb
+          { x: 380, y: 260, w: 90, h: 624 },
+          // Mid ceiling divider forcing dip in gallery
+          { x: 760, y: 36, w: 110, h: 250 },
+          // Right shaft wall forcing descent
+          { x: 1290, y: 260, w: 90, h: 624 },
+          // Staggered bounce ledges inside shafts (plenty of clearance!)
+          { x: 36, y: 510, w: 110, h: 42 },
+          { x: 260, y: 340, w: 120, h: 42 },
+          // Floor platform under center gallery
+          { x: 470, y: 640, w: 820, h: 244 },
+          // Pad foundations
+          { x: 36, y: 800, w: 280, h: 84 },
+          { x: 1470, y: 800, w: 314, h: 84 }
+        ],
+        energyNodes: [
+          { x: 220, y: 200 },
+          { x: 815, y: 470 },
+          { x: 1560, y: 210 }
+        ],
+        lasers: [],
+        movers: [
+          // Gentle horizontal slider in right shaft (clean margin between x=1380 and x=1784)
+          { x: 1522, y: 510, w: 120, h: 36, axis: 'x', range: 118, speed: 1.55, phase: 0 },
+          // Gentle vertical guard in center gallery
+          { x: 1030, y: 310, w: 46, h: 120, axis: 'y', range: 110, speed: 1.4, phase: 1.2 }
+        ],
+        gravityWells: []
+      },
+
+      // LEVEL 3: LASER ALLEY
+      {
+        name: 'LASER ALLEY',
+        worldW: 2240,
+        worldH: 760,
+        parTime: 32,
+        startPad: { x: 80, y: 580, w: 160, h: 20 },
+        droneSpawn: { x: 160, y: 455 },
+        cargoSpawn: { x: 160, y: 550 },
+        deliveryPad: { x: 1990, y: 580, w: 160, h: 20 },
+        walls: [
+          // Outer frame
+          { x: 0, y: 0, w: 2240, h: 36 },
+          { x: 0, y: 724, w: 2240, h: 36 },
+          { x: 0, y: 36, w: 36, h: 688 },
+          { x: 2204, y: 36, w: 36, h: 688 },
+          // Pad bases
+          { x: 36, y: 600, w: 250, h: 124 },
+          { x: 1940, y: 600, w: 264, h: 124 },
+          // Bay ceiling ribs (framing laser gates)
+          { x: 460, y: 36, w: 70, h: 170 },
+          { x: 860, y: 520, w: 70, h: 204 },
+          { x: 1260, y: 36, w: 70, h: 170 },
+          { x: 1660, y: 520, w: 70, h: 204 },
+          // Safe ceiling alcove divider
+          { x: 1050, y: 36, w: 80, h: 120 }
+        ],
+        energyNodes: [
+          { x: 690, y: 590 },
+          { x: 1090, y: 260 },
+          { x: 1490, y: 590 }
+        ],
+        lasers: [
+          { x1: 495, y1: 206, x2: 495, y2: 724, period: 3.1, onDuration: 1.5, phase: 0.0 },
+          { x1: 895, y1: 36, x2: 895, y2: 520, period: 3.0, onDuration: 1.45, phase: 1.3 },
+          { x1: 1295, y1: 206, x2: 1295, y2: 724, period: 2.9, onDuration: 1.45, phase: 0.5 },
+          { x1: 1695, y1: 36, x2: 1695, y2: 520, period: 2.8, onDuration: 1.4, phase: 1.9 }
+        ],
+        movers: [
+          { x: 675, y: 250, w: 46, h: 130, axis: 'y', range: 130, speed: 1.65, phase: 0.4 },
+          { x: 1475, y: 250, w: 46, h: 130, axis: 'y', range: 130, speed: 1.75, phase: 2.1 }
+        ],
+        gravityWells: []
+      },
+
+      // LEVEL 4: GRAVITY WELL
+      {
+        name: 'GRAVITY WELL',
+        worldW: 2300,
+        worldH: 920,
+        parTime: 36,
+        startPad: { x: 80, y: 710, w: 160, h: 20 },
+        droneSpawn: { x: 160, y: 585 },
+        cargoSpawn: { x: 160, y: 680 },
+        deliveryPad: { x: 2040, y: 310, w: 170, h: 20 },
+        walls: [
+          // Outer frame
+          { x: 0, y: 0, w: 2300, h: 36 },
+          { x: 0, y: 884, w: 2300, h: 36 },
+          { x: 0, y: 36, w: 36, h: 848 },
+          { x: 2264, y: 36, w: 36, h: 848 },
+          // Start base
+          { x: 36, y: 730, w: 260, h: 154 },
+          // Delivery ledge high right
+          { x: 1980, y: 330, w: 284, h: 554 },
+          // First chamber baffle
+          { x: 420, y: 36, w: 70, h: 290 },
+          // Middle separator between gravity caverns
+          { x: 1080, y: 540, w: 84, h: 344 },
+          { x: 1080, y: 36, w: 84, h: 220 },
+          // Right guard pylon
+          { x: 1740, y: 590, w: 80, h: 294 }
+        ],
+        energyNodes: [
+          { x: 460, y: 680 },
+          { x: 960, y: 400 },
+          { x: 1560, y: 210 },
+          { x: 1860, y: 470 }
+        ],
+        lasers: [
+          { x1: 1122, y1: 256, x2: 1122, y2: 540, period: 3.1, onDuration: 1.4, phase: 0.4 },
+          { x1: 1780, y1: 36, x2: 1780, y2: 590, period: 3.2, onDuration: 1.35, phase: 1.6 }
+        ],
+        movers: [
+          { x: 1410, y: 650, w: 130, h: 38, axis: 'x', range: 170, speed: 1.7, phase: 0 }
+        ],
+        gravityWells: [
+          { x: 740, y: 470, radius: 290, strength: 390 },
+          { x: 1480, y: 440, radius: 310, strength: 440 }
+        ]
+      },
+
+      // LEVEL 5: MASTER DELIVERY
+      {
+        name: 'MASTER DELIVERY',
+        worldW: 2740,
+        worldH: 1020,
+        parTime: 46,
+        startPad: { x: 80, y: 850, w: 160, h: 20 },
+        droneSpawn: { x: 160, y: 725 },
+        cargoSpawn: { x: 160, y: 820 },
+        deliveryPad: { x: 2470, y: 240, w: 170, h: 20 },
+        walls: [
+          // Outer frame
+          { x: 0, y: 0, w: 2740, h: 36 },
+          { x: 0, y: 984, w: 2740, h: 36 },
+          { x: 0, y: 36, w: 36, h: 948 },
+          { x: 2704, y: 36, w: 36, h: 948 },
+          // Start base
+          { x: 36, y: 870, w: 260, h: 114 },
+          // Entry shaft wall
+          { x: 370, y: 290, w: 84, h: 694 },
+          // Horizontal laser chute floor & ceiling
+          { x: 454, y: 470, w: 720, h: 72 },
+          { x: 454, y: 36, w: 200, h: 120 },
+          // Crusher bay walls
+          { x: 1174, y: 470, w: 80, h: 514 },
+          { x: 1490, y: 36, w: 80, h: 330 },
+          // Grand gravity dome pillars
+          { x: 2150, y: 630, w: 80, h: 354 },
+          { x: 2150, y: 36, w: 80, h: 210 },
+          // Master delivery platform high right
+          { x: 2410, y: 260, w: 294, h: 724 }
+        ],
+        energyNodes: [
+          { x: 210, y: 240 },
+          { x: 840, y: 310 },
+          { x: 1360, y: 820 },
+          { x: 1850, y: 220 },
+          { x: 1860, y: 820 },
+          { x: 2290, y: 470 }
+        ],
+        lasers: [
+          { x1: 680, y1: 156, x2: 680, y2: 470, period: 2.9, onDuration: 1.4, phase: 0.0 },
+          { x1: 990, y1: 36, x2: 990, y2: 470, period: 2.75, onDuration: 1.35, phase: 1.2 },
+          { x1: 1530, y1: 366, x2: 1530, y2: 984, period: 3.1, onDuration: 1.35, phase: 0.6 },
+          { x1: 2190, y1: 246, x2: 2190, y2: 630, period: 2.8, onDuration: 1.35, phase: 1.7 }
+        ],
+        movers: [
+          { x: 1355, y: 540, w: 120, h: 36, axis: 'x', range: 76, speed: 1.85, phase: 0 },
+          { x: 1295, y: 330, w: 46, h: 110, axis: 'y', range: 120, speed: 1.7, phase: 1.3 },
+          { x: 1825, y: 690, w: 120, h: 36, axis: 'x', range: 170, speed: 1.9, phase: 0.8 }
+        ],
+        gravityWells: [
+          { x: 1860, y: 510, radius: 330, strength: 480 }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // GAME STATE & ENTITIES
+    // =========================================================================
+    let gameState = 'start'; // 'start' | 'playing' | 'paused' | 'level_win' | 'game_over' | 'victory'
+    let currentLevelIdx = 0;
+    let level = LEVELS[0];
+    let levelTime = 0;
+    let globalTime = 0;
+    let totalScore = 0;
+    let levelStartScore = 0;
+    let highScore = getHighScore();
+    let hitstopTimer = 0;
+    let endScreenDelay = 0;
+    let pendingEndStats = null;
+
+    // Camera
+    const cam = { x: 0, y: 0 };
+
+    // Player Drone
+    const drone = {
+      x: 185, y: 465,
+      vx: 0, vy: 0,
+      aimAngle: -0.35,
+      energy: 100,
+      fireCooldown: 0,
+      timeSinceFire: 99,
+      recoilKick: 0,
+      rotorPhase: 0,
+      invuln: 0,
+      chargingNode: null
+    };
+
+    // Fragile Cargo Package
+    const cargo = {
+      x: 185, y: 540,
+      vx: 0, vy: 0,
+      angle: 0,
+      angVel: 0,
+      hp: 100,
+      attached: false,
+      delivered: false,
+      shattered: false,
+      dmgCooldown: 0,
+      invuln: 0,
+      bobPhase: 0
+    };
+
+    let deliveryHold = 0;
+    let activeLasers = [];
+    let activeMovers = [];
+    let particles = [];
+    let stars = [];
+    let skyline = [];
+
+    // Input state (mouse/touch + keyboard alternative)
+    const input = {
+      pointerX: DESIGN_W * 0.6,
+      pointerY: DESIGN_H * 0.45,
+      pointerActive: false,
+      pointerDown: false,
+      usingKeyboardAim: false,
+      kbAimAngle: -0.5,
+      kbCursorDist: 160,
+      keys: {
+        up: false, down: false, left: false, right: false, fire: false
+      }
+    };
+
+    // Build atmospheric background layers once
+    function initBackdrop() {
+      stars = [];
+      for (let i = 0; i < 85; i++) {
+        stars.push({
+          x: Math.random() * DESIGN_W,
+          y: Math.random() * DESIGN_H,
+          r: Math.random() < 0.8 ? 1.2 : 2.1,
+          p: 0.08 + Math.random() * 0.22,
+          a: 0.2 + Math.random() * 0.55,
+          hue: Math.random() < 0.65 ? '#9ceeff' : (Math.random() < 0.5 ? '#c6a8ff' : '#96ffd8')
+        });
+      }
+      skyline = [];
+      let bx = 0;
+      while (bx < DESIGN_W + 400) {
+        const w = 55 + Math.floor(Math.random() * 90);
+        const h = 90 + Math.floor(Math.random() * 210);
+        skyline.push({ x: bx, w, h, lit: Math.random() < 0.4 });
+        bx += w + 8;
+      }
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+    function dist(x1, y1, x2, y2) {
+      return Math.hypot(x2 - x1, y2 - y1);
+    }
+
+    function clientToCanvas(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * DESIGN_W,
+        y: ((clientY - rect.top) / rect.height) * DESIGN_H
+      };
+    }
+
+    function setBanner(text, tone = '') {
+      if (!text) {
+        hudStatusBanner.classList.remove('visible', 'warn', 'good');
+        hudStatusBanner.textContent = '';
+        return;
+      }
+      hudStatusBanner.textContent = text;
+      hudStatusBanner.className = 'visible' + (tone ? ' ' + tone : '');
+    }
+
+    // Particle spawning
+    function emitParticles(x, y, count, opts = {}) {
+      const {
+        color = '#00e5ff',
+        colors = null,
+        speedMin = 60,
+        speedMax = 210,
+        sizeMin = 2,
+        sizeMax = 5,
+        lifeMin = 0.25,
+        lifeMax = 0.65,
+        angle = 0,
+        spread = Math.PI * 2,
+        gravity = 0,
+        shape = 'circle'
+      } = opts;
+
+      for (let i = 0; i < count; i++) {
+        if (particles.length > 340) particles.shift();
+        const a = angle + (Math.random() - 0.5) * spread;
+        const spd = speedMin + Math.random() * (speedMax - speedMin);
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          size: sizeMin + Math.random() * (sizeMax - sizeMin),
+          life: 0,
+          maxLife: lifeMin + Math.random() * (lifeMax - lifeMin),
+          color: colors ? colors[Math.floor(Math.random() * colors.length)] : color,
+          gravity,
+          shape,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 10
+        });
+      }
+    }
+
+    function emitRing(x, y, color = '#00e5ff', maxR = 44, duration = 0.28) {
+      if (particles.length > 340) particles.shift();
+      particles.push({
+        x, y, vx: 0, vy: 0,
+        size: 8, maxR,
+        life: 0, maxLife: duration,
+        color, gravity: 0,
+        shape: 'ring'
+      });
+    }
+
+    // =========================================================================
+    // LEVEL LOADING & RESET
+    // =========================================================================
+    function loadLevel(idx, keepScore = true) {
+      currentLevelIdx = clamp(idx, 0, LEVELS.length - 1);
+      level = LEVELS[currentLevelIdx];
+      levelTime = 0;
+      deliveryHold = 0;
+      hitstopTimer = 0;
+      endScreenDelay = 0;
+      pendingEndStats = null;
+      particles = [];
+      popups = [];
+      visualFX.padGlowScale = 1;
+      if (!keepScore) {
+        totalScore = 0;
+      }
+      levelStartScore = totalScore;
+
+      drone.x = level.droneSpawn.x;
+      drone.y = level.droneSpawn.y;
+      drone.vx = 0;
+      drone.vy = 0;
+      drone.energy = 100;
+      drone.fireCooldown = 0;
+      drone.timeSinceFire = 99;
+      drone.recoilKick = 0;
+      drone.invuln = 0;
+      drone.chargingNode = null;
+      drone.aimAngle = 0.25;
+
+      cargo.x = level.cargoSpawn.x;
+      cargo.y = level.cargoSpawn.y;
+      cargo.vx = 0;
+      cargo.vy = 0;
+      cargo.angle = 0;
+      cargo.angVel = 0;
+      cargo.hp = 100;
+      cargo.attached = false;
+      cargo.delivered = false;
+      cargo.shattered = false;
+      cargo.dmgCooldown = 0;
+      cargo.invuln = 0;
+      cargo.bobPhase = 0;
+
+      activeMovers = level.movers.map(m => ({
+        baseX: m.x, baseY: m.y,
+        x: m.x, y: m.y,
+        prevX: m.x, prevY: m.y,
+        vx: 0, vy: 0,
+        w: m.w, h: m.h,
+        axis: m.axis, range: m.range, speed: m.speed, phase: m.phase
+      }));
+
+      activeLasers = level.lasers.map(l => ({
+        ...l,
+        state: 'off' // 'off' | 'warn' | 'on'
+      }));
+
+      // Center camera immediately on spawn
+      cam.x = clamp(drone.x - DESIGN_W * 0.42, 0, Math.max(0, level.worldW - DESIGN_W));
+      cam.y = clamp(drone.y - DESIGN_H * 0.52, 0, Math.max(0, level.worldH - DESIGN_H));
+
+      // Initialize HUD
+      hudLevel.textContent = `${currentLevelIdx + 1}/${LEVELS.length}`;
+      hudLevelName.textContent = level.name;
+      updateHUD();
+      setBanner('GRAB CARGO TO BEGIN', '');
+    }
+
+    // =========================================================================
+    // SCREEN / STATE MACHINE
+    // =========================================================================
+    function hideAllOverlays() {
+      Object.values(screens).forEach(el => FX.hideOverlay(el));
+    }
+
+    function setState(newState) {
+      gameState = newState;
+      hideAllOverlays();
+      hud.classList.toggle('visible', newState === 'playing' || newState === 'paused');
+
+      if (newState === 'start') {
+        startHighScore.textContent = `BEST SCORE: ${highScore}`;
+        FX.showOverlay(screens.start);
+      } else if (newState === 'paused') {
+        FX.showOverlay(screens.pause);
+      } else if (newState === 'level_win') {
+        FX.showOverlay(screens.level_win);
+      } else if (newState === 'game_over') {
+        goLevel.textContent = `${currentLevelIdx + 1} / ${LEVELS.length}`;
+        goScore.textContent = String(totalScore);
+        FX.showOverlay(screens.game_over);
+      } else if (newState === 'victory') {
+        if (totalScore > highScore) {
+          highScore = totalScore;
+          setHighScore(highScore);
+        }
+        vicScore.textContent = String(totalScore);
+        vicHighScore.textContent = String(highScore);
+        FX.showOverlay(screens.victory);
+      }
+    }
+
+    function startNewGame() {
+      Sound.unlock();
+      Sound.click();
+      loadLevel(0, false);
+      setState('playing');
+    }
+
+    function retryLevel() {
+      Sound.unlock();
+      Sound.click();
+      totalScore = levelStartScore;
+      loadLevel(currentLevelIdx, true);
+      setState('playing');
+    }
+
+    function nextLevel() {
+      Sound.unlock();
+      Sound.click();
+      if (currentLevelIdx + 1 < LEVELS.length) {
+        loadLevel(currentLevelIdx + 1, true);
+        setState('playing');
+      } else {
+        setState('victory');
+      }
+    }
+
+    function togglePause() {
+      if (gameState === 'playing') {
+        Sound.click();
+        setState('paused');
+      } else if (gameState === 'paused') {
+        Sound.unlock();
+        Sound.click();
+        lastTime = performance.now();
+        setState('playing');
+      }
+    }
+
+    // =========================================================================
+    // INPUT LISTENERS
+    // =========================================================================
+    canvas.addEventListener('pointermove', (e) => {
+      const p = clientToCanvas(e.clientX, e.clientY);
+      input.pointerX = p.x;
+      input.pointerY = p.y;
+      input.pointerActive = true;
+      input.usingKeyboardAim = false;
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      Sound.unlock();
+      const p = clientToCanvas(e.clientX, e.clientY);
+      input.pointerX = p.x;
+      input.pointerY = p.y;
+      input.pointerActive = true;
+      input.pointerDown = true;
+      input.usingKeyboardAim = false;
+      if (gameState === 'playing') {
+        tryFire();
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      input.pointerDown = false;
+    });
+
+    window.addEventListener('pointercancel', () => {
+      input.pointerDown = false;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      const code = e.code;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+        e.preventDefault();
+      }
+      Sound.unlock();
+
+      if (code === 'KeyW' || code === 'ArrowUp') { input.keys.up = true; input.usingKeyboardAim = true; }
+      if (code === 'KeyS' || code === 'ArrowDown') { input.keys.down = true; input.usingKeyboardAim = true; }
+      if (code === 'KeyA' || code === 'ArrowLeft') { input.keys.left = true; input.usingKeyboardAim = true; }
+      if (code === 'KeyD' || code === 'ArrowRight') { input.keys.right = true; input.usingKeyboardAim = true; }
+      if (code === 'Space' || code === 'KeyX') {
+        input.keys.fire = true;
+        if (gameState === 'playing') tryFire();
+      }
+      if (code === 'KeyP' || code === 'Escape') {
+        if (gameState === 'playing' || gameState === 'paused') togglePause();
+      }
+      if (code === 'KeyR') {
+        if (gameState === 'playing' || gameState === 'game_over') retryLevel();
+      }
+      if (code === 'KeyM') {
+        Sound.toggleMute();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const code = e.code;
+      if (code === 'KeyW' || code === 'ArrowUp') input.keys.up = false;
+      if (code === 'KeyS' || code === 'ArrowDown') input.keys.down = false;
+      if (code === 'KeyA' || code === 'ArrowLeft') input.keys.left = false;
+      if (code === 'KeyD' || code === 'ArrowRight') input.keys.right = false;
+      if (code === 'Space' || code === 'KeyX') input.keys.fire = false;
+    });
+
+    // Clean pause & audio suspend on tab hidden
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        input.pointerDown = false;
+        input.keys.fire = false;
+        Sound.suspend();
+        if (gameState === 'playing') {
+          setState('paused');
+        }
+      } else {
+        lastTime = performance.now();
+        if (!Sound.isMuted() && gameState !== 'start') {
+          Sound.unlock();
+        }
+      }
+    });
+
+    // Buttons
+    btnMute.addEventListener('click', (e) => {
+      e.stopPropagation();
+      Sound.unlock();
+      Sound.toggleMute();
+    });
+    btnPause.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePause();
+    });
+    document.getElementById('btn-play').addEventListener('click', startNewGame);
+    document.getElementById('btn-resume').addEventListener('click', togglePause);
+    document.getElementById('btn-pause-restart').addEventListener('click', retryLevel);
+    document.getElementById('btn-next-level').addEventListener('click', nextLevel);
+    document.getElementById('btn-retry').addEventListener('click', retryLevel);
+    document.getElementById('btn-play-again').addEventListener('click', startNewGame);
+
+    // =========================================================================
+    // FIRING & RECOIL PROPULSION
+    // =========================================================================
+    function tryFire(isAutoHold = false) {
+      if (gameState !== 'playing' || cargo.delivered || cargo.shattered) return;
+      if (drone.fireCooldown > 0) return;
+      if (drone.energy < ENERGY_COST) {
+        setBanner('LOW ENERGY — FIND CYAN NODE!', 'warn');
+        return;
+      }
+
+      drone.fireCooldown = isAutoHold ? FIRE_COOLDOWN + drone.fireCooldown : FIRE_COOLDOWN;
+      drone.timeSinceFire = 0;
+      drone.energy = Math.max(0, drone.energy - ENERGY_COST);
+      drone.recoilKick = 1.0;
+
+      const ax = Math.cos(drone.aimAngle);
+      const ay = Math.sin(drone.aimAngle);
+
+      // Push drone in the EXACT opposite direction of the shot!
+      drone.vx -= ax * RECOIL_IMPULSE;
+      drone.vy -= ay * RECOIL_IMPULSE;
+
+      // Clamp max drone velocity smoothly
+      const spd = Math.hypot(drone.vx, drone.vy);
+      if (spd > MAX_DRONE_SPEED) {
+        drone.vx = (drone.vx / spd) * MAX_DRONE_SPEED;
+        drone.vy = (drone.vy / spd) * MAX_DRONE_SPEED;
+      }
+
+      // Muzzle exhaust & recoil sparks
+      const mx = drone.x + ax * 26;
+      const my = drone.y + ay * 26;
+      emitRing(mx, my, '#00e5ff', 38, 0.22);
+      emitParticles(mx, my, 12, {
+        colors: ['#00e5ff', '#b2f7ff', '#ff2a6d', '#ffffff'],
+        speedMin: 120,
+        speedMax: 340,
+        sizeMin: 2.2,
+        sizeMax: 5.2,
+        lifeMin: 0.16,
+        lifeMax: 0.36,
+        angle: drone.aimAngle,
+        spread: 0.65
+      });
+
+      // Subtle back-burst ring on drone exhaust side
+      emitParticles(drone.x - ax * 14, drone.y - ay * 14, 5, {
+        colors: ['#00f59b', '#00e5ff'],
+        speedMin: 40,
+        speedMax: 110,
+        sizeMin: 1.8,
+        sizeMax: 3.4,
+        lifeMin: 0.14,
+        lifeMax: 0.28,
+        angle: drone.aimAngle + Math.PI,
+        spread: 0.9
+      });
+
+      FX.shake(4.2, 0.14);
+      Sound.shoot();
+    }
+
+    // =========================================================================
+    // COLLISION MATH (Circle vs AABB & Segment vs Circle)
+    // =========================================================================
+    function resolveCircleRect(ent, r, rect, restitution = 0.42, onImpact = null, rectVx = 0, rectVy = 0) {
+      const closestX = clamp(ent.x, rect.x, rect.x + rect.w);
+      const closestY = clamp(ent.y, rect.y, rect.y + rect.h);
+      let dx = ent.x - closestX;
+      let dy = ent.y - closestY;
+      const d2 = dx * dx + dy * dy;
+
+      if (d2 >= r * r) return false;
+
+      let nx, ny, overlap;
+      if (d2 > 0.0001) {
+        const d = Math.sqrt(d2);
+        nx = dx / d;
+        ny = dy / d;
+        overlap = r - d;
+      } else {
+        // Center is inside rect — push out along shallowest axis
+        const left = ent.x - rect.x;
+        const right = rect.x + rect.w - ent.x;
+        const top = ent.y - rect.y;
+        const bottom = rect.y + rect.h - ent.y;
+        const m = Math.min(left, right, top, bottom);
+        if (m === left) { nx = -1; ny = 0; overlap = left + r; }
+        else if (m === right) { nx = 1; ny = 0; overlap = right + r; }
+        else if (m === top) { nx = 0; ny = -1; overlap = top + r; }
+        else { nx = 0; ny = 1; overlap = bottom + r; }
+      }
+
+      ent.x += nx * overlap;
+      ent.y += ny * overlap;
+
+      const relVx = ent.vx - rectVx;
+      const relVy = ent.vy - rectVy;
+      const vn = relVx * nx + relVy * ny;
+
+      if (vn < 0) {
+        const impactSpeed = -vn;
+        ent.vx -= (1 + restitution) * vn * nx;
+        ent.vy -= (1 + restitution) * vn * ny;
+        // Mild surface friction
+        const tx = -ny, ty = nx;
+        const vt = relVx * tx + relVy * ty;
+        ent.vx -= vt * 0.14 * tx;
+        ent.vy -= vt * 0.14 * ty;
+        if (onImpact) onImpact(impactSpeed, closestX, closestY, nx, ny);
+      }
+      return true;
+    }
+
+    function distPointToSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 0.0001) return Math.hypot(px - x1, py - y1);
+      const t = clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    // =========================================================================
+    // DAMAGE, SHATTER & DELIVERY HANDLERS
+    // =========================================================================
+    function damageCargo(amount, hitX, hitY, isLaser = false) {
+      if (cargo.delivered || cargo.shattered || amount <= 0) return;
+      cargo.hp = Math.max(0, cargo.hp - amount);
+
+      emitParticles(hitX, hitY, isLaser ? 18 : 10, {
+        colors: isLaser ? ['#ff2a6d', '#ff99b9', '#ffffff'] : ['#ffb703', '#ff595e', '#ffffff'],
+        speedMin: 80,
+        speedMax: 270,
+        sizeMin: 2,
+        sizeMax: 4.5,
+        lifeMin: 0.2,
+        lifeMax: 0.48
+      });
+
+      FX.spawnPopup(cargo.x, cargo.y - 26, `-${Math.round(amount)}`, isLaser ? '#ff2a6d' : '#ffb703', 21, 0.72);
+      FX.shake(isLaser ? 10 : Math.min(9, 3 + amount * 0.24), isLaser ? 0.28 : 0.2);
+
+      if (isLaser) Sound.zap();
+      else Sound.bump(Math.min(1, amount / 25));
+
+      if (cargo.hp <= 0) {
+        shatterCargo();
+      }
+    }
+
+    function shatterCargo() {
+      cargo.shattered = true;
+      cargo.attached = false;
+      hitstopTimer = 0.09;
+      Sound.shatter();
+      FX.shake(15, 0.45);
+      emitRing(cargo.x, cargo.y, '#ff2a6d', 86, 0.42);
+      emitParticles(cargo.x, cargo.y, 44, {
+        colors: ['#ffb703', '#ff2a6d', '#ffe08a', '#ffffff'],
+        speedMin: 110,
+        speedMax: 400,
+        sizeMin: 3,
+        sizeMax: 9,
+        lifeMin: 0.45,
+        lifeMax: 0.95,
+        gravity: 340,
+        shape: 'shard'
+      });
+      endScreenDelay = 0.65;
+      pendingEndStats = { type: 'game_over' };
+    }
+
+    function completeDelivery() {
+      if (cargo.delivered) return;
+      cargo.delivered = true;
+      drone.energy = 100;
+      Sound.deliver();
+      FX.pulsePadGlow();
+      FX.shake(5, 0.18);
+
+      const pad = level.deliveryPad;
+      const cx = pad.x + pad.w * 0.5;
+      const cy = pad.y - 12;
+
+      const deliveryPts = 100;
+      const timeBonus = levelTime <= level.parTime
+        ? 50
+        : Math.max(0, Math.round(50 - (levelTime - level.parTime) * 2));
+      const integrityBonus = Math.round(cargo.hp * 0.5);
+      const earned = deliveryPts + timeBonus + integrityBonus;
+
+      totalScore += earned;
+      if (totalScore > highScore) {
+        highScore = totalScore;
+        setHighScore(highScore);
+      }
+
+      FX.pulseHudScore();
+      FX.spawnPopup(cx, cy - 34, '+100 DELIVERY', '#00f59b', 28, 1.35);
+      if (timeBonus > 0) {
+        FX.spawnPopup(cx, cy - 6, `+${timeBonus} TIME BONUS`, '#ffb703', 23, 1.35);
+      }
+      if (integrityBonus > 0) {
+        FX.spawnPopup(cx, cy + 20, `+${integrityBonus} INTEGRITY`, '#00e5ff', 21, 1.35);
+      }
+
+      // Celebratory neon confetti burst!
+      emitRing(cx, cy, '#00f59b', 120, 0.55);
+      emitParticles(cx, cy, 70, {
+        colors: ['#00f59b', '#00e5ff', '#ffb703', '#ff2a6d', '#ffffff'],
+        speedMin: 120,
+        speedMax: 440,
+        sizeMin: 3.5,
+        sizeMax: 8,
+        lifeMin: 0.7,
+        lifeMax: 1.5,
+        angle: -Math.PI * 0.5,
+        spread: Math.PI * 0.9,
+        gravity: 260,
+        shape: 'confetti'
+      });
+
+      updateHUD();
+      endScreenDelay = 0.95;
+      pendingEndStats = {
+        type: currentLevelIdx + 1 >= LEVELS.length ? 'victory' : 'level_win',
+        deliveryPts,
+        timeBonus,
+        integrityBonus,
+        time: levelTime,
+        score: totalScore
+      };
+    }
+
+    // =========================================================================
+    // SIMULATION UPDATE (Fixed-safe sub-stepping with clamped dt <= 0.05)
+    // =========================================================================
+    function updateSimulation(dt) {
+      globalTime += dt;
+      FX.updateFallbackShake(dt);
+      FX.updatePopups(dt);
+
+      // Always animate particles even during brief hitstop/delivery
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life += dt;
+        if (pt.life >= pt.maxLife) {
+          particles.splice(i, 1);
+          continue;
+        }
+        if (pt.shape === 'ring') {
+          pt.size = 8 + (pt.maxR - 8) * (pt.life / pt.maxLife);
+        } else {
+          pt.vy += pt.gravity * dt;
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= Math.pow(0.97, dt * 60);
+          pt.vy *= Math.pow(0.985, dt * 60);
+          pt.rot += pt.vrot * dt;
+        }
+      }
+
+      if (gameState !== 'playing') return;
+
+      if (hitstopTimer > 0) {
+        hitstopTimer = Math.max(0, hitstopTimer - dt);
+        return;
+      }
+
+      if (pendingEndStats) {
+        endScreenDelay -= dt;
+        if (endScreenDelay <= 0) {
+          const stats = pendingEndStats;
+          pendingEndStats = null;
+          if (stats.type === 'game_over') {
+            setState('game_over');
+          } else if (stats.type === 'victory') {
+            setState('victory');
+          } else if (stats.type === 'level_win') {
+            winSubtitle.textContent = `Level ${currentLevelIdx + 1} · ${level.name}`;
+            winDelivery.textContent = `+${stats.deliveryPts}`;
+            winTimeBonus.textContent = `+${stats.timeBonus}`;
+            winIntegrityBonus.textContent = `+${stats.integrityBonus}`;
+            winTime.textContent = `${stats.time.toFixed(1)}s`;
+            winTotalScore.textContent = String(stats.score);
+            setState('level_win');
+          }
+          return;
+        }
+      }
+
+      if (!cargo.delivered && !cargo.shattered) {
+        levelTime += dt;
+      }
+
+      // Keyboard aim updates
+      if (input.usingKeyboardAim) {
+        let kx = (input.keys.right ? 1 : 0) - (input.keys.left ? 1 : 0);
+        let ky = (input.keys.down ? 1 : 0) - (input.keys.up ? 1 : 0);
+        if (kx !== 0 || ky !== 0) {
+          const targetAngle = Math.atan2(ky, kx);
+          let diff = targetAngle - input.kbAimAngle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          input.kbAimAngle += diff * (1 - Math.exp(-16 * dt));
+        }
+        drone.aimAngle = input.kbAimAngle;
+      } else {
+        const worldMouseX = input.pointerX + cam.x;
+        const worldMouseY = input.pointerY + cam.y;
+        drone.aimAngle = Math.atan2(worldMouseY - drone.y, worldMouseX - drone.x);
+      }
+
+      // Timers
+      drone.fireCooldown = Math.max(-0.02, drone.fireCooldown - dt);
+      drone.timeSinceFire += dt;
+      drone.recoilKick = Math.max(0, drone.recoilKick - dt * 7);
+      drone.invuln = Math.max(0, drone.invuln - dt);
+      drone.rotorPhase += dt * 34;
+
+      cargo.dmgCooldown = Math.max(0, cargo.dmgCooldown - dt);
+      cargo.invuln = Math.max(0, cargo.invuln - dt);
+      cargo.bobPhase += dt * 3.1;
+
+      // Continuous firing while held
+      if ((input.pointerDown || input.keys.fire) && drone.fireCooldown <= 0 && !cargo.delivered && !cargo.shattered) {
+        tryFire(true);
+      }
+
+      // Update moving hazard blocks
+      for (const m of activeMovers) {
+        m.prevX = m.x;
+        m.prevY = m.y;
+        const offset = Math.sin(levelTime * m.speed + m.phase) * m.range;
+        if (m.axis === 'x') {
+          m.x = m.baseX + offset;
+          m.y = m.baseY;
+        } else {
+          m.x = m.baseX;
+          m.y = m.baseY + offset;
+        }
+        m.vx = dt > 0 ? (m.x - m.prevX) / dt : 0;
+        m.vy = dt > 0 ? (m.y - m.prevY) / dt : 0;
+      }
+
+      // Update laser gates (with clear warning telegraph)
+      for (const l of activeLasers) {
+        const cycle = ((levelTime + l.phase) % l.period + l.period) % l.period;
+        if (cycle < l.onDuration) {
+          l.state = 'on';
+        } else if (cycle > l.period - LASER_WARN_TIME) {
+          l.state = 'warn';
+        } else {
+          l.state = 'off';
+        }
+      }
+
+      // Energy Node recharging & emergency capacitor trickle (prevents soft-locks)
+      drone.chargingNode = null;
+      let nearestNodeD = Infinity;
+      for (const n of level.energyNodes) {
+        const d = dist(drone.x, drone.y, n.x, n.y);
+        if (d < NODE_RECHARGE_RADIUS && d < nearestNodeD) {
+          nearestNodeD = d;
+          drone.chargingNode = n;
+        }
+      }
+      if (drone.chargingNode) {
+        if (drone.energy < 100) {
+          drone.energy = Math.min(100, drone.energy + NODE_RECHARGE_RATE * dt);
+          Sound.chargeTick(globalTime);
+          if (Math.random() < dt * 16) {
+            emitParticles(drone.chargingNode.x, drone.chargingNode.y, 1, {
+              color: '#00f0ff', speedMin: 30, speedMax: 90, sizeMin: 1.5, sizeMax: 3, lifeMin: 0.2, lifeMax: 0.45
+            });
+          }
+        }
+      } else if (drone.timeSinceFire > EMERGENCY_DELAY && drone.energy < 100) {
+        drone.energy = Math.min(100, drone.energy + EMERGENCY_TRICKLE_RATE * dt);
+      }
+
+      // Sub-step core physics (120Hz equivalent internal steps for rock-solid rope/collisions across 60-165Hz)
+      const subSteps = Math.max(1, Math.ceil(dt / (1 / 120)));
+      const sdt = dt / subSteps;
+
+      if (!cargo.delivered && !cargo.shattered) {
+        for (let s = 0; s < subSteps; s++) {
+          stepPhysics(sdt);
+        }
+      }
+
+      // Update dynamic status banner
+      if (cargo.delivered) {
+        setBanner('DELIVERY COMPLETE!', 'good');
+      } else if (cargo.shattered) {
+        setBanner('CARGO SHATTERED!', 'warn');
+      } else if (drone.energy < 18) {
+        setBanner('LOW ENERGY — HOVER NEAR CYAN NODE', 'warn');
+      } else if (!cargo.attached) {
+        setBanner('FLY NEAR CARGO ON START PAD TO GRAB', '');
+      } else if (deliveryHold > 0.02) {
+        setBanner('HOLD STEADY — LOCKING DELIVERY...', 'good');
+      } else if (drone.chargingNode && drone.energy < 98) {
+        setBanner('RECHARGING ENERGY...', '');
+      } else {
+        setBanner('');
+      }
+
+      // Smooth frame-rate independent camera follow with slight aim look-ahead
+      const lookX = Math.cos(drone.aimAngle) * 65;
+      const lookY = Math.sin(drone.aimAngle) * 42;
+      const focusX = cargo.attached ? (drone.x * 0.72 + cargo.x * 0.28) : drone.x;
+      const focusY = cargo.attached ? (drone.y * 0.72 + cargo.y * 0.28) : drone.y;
+      const targetCamX = clamp(focusX + lookX - DESIGN_W * 0.5, 0, Math.max(0, level.worldW - DESIGN_W));
+      const targetCamY = clamp(focusY + lookY - DESIGN_H * 0.5, 0, Math.max(0, level.worldH - DESIGN_H));
+      const lerpAlpha = 1 - Math.exp(-5.4 * dt);
+      cam.x += (targetCamX - cam.x) * lerpAlpha;
+      cam.y += (targetCamY - cam.y) * lerpAlpha;
+
+      updateHUD();
+    }
+
+    function stepPhysics(sdt) {
+      // Gravity
+      drone.vy += GRAVITY * sdt;
+      if (cargo.attached) {
+        cargo.vy += GRAVITY * sdt;
+      }
+
+      // Gravity Wells pull both drone & cargo radially inward
+      for (const gw of level.gravityWells) {
+        const dx = gw.x - drone.x;
+        const dy = gw.y - drone.y;
+        const d = Math.hypot(dx, dy);
+        if (d < gw.radius && d > 20) {
+          const factor = 1 - d / gw.radius;
+          const acc = gw.strength * (0.28 + factor * 0.85);
+          drone.vx += (dx / d) * acc * sdt;
+          drone.vy += (dy / d) * acc * sdt;
+        }
+        if (cargo.attached) {
+          const cdx = gw.x - cargo.x;
+          const cdy = gw.y - cargo.y;
+          const cd = Math.hypot(cdx, cdy);
+          if (cd < gw.radius && cd > 20) {
+            const cfactor = 1 - cd / gw.radius;
+            const cacc = gw.strength * (0.25 + cfactor * 0.78);
+            cargo.vx += (cdx / cd) * cacc * sdt;
+            cargo.vy += (cdy / cd) * cacc * sdt;
+          }
+        }
+      }
+
+      // Springy rope tether constraint when attached
+      if (cargo.attached) {
+        const anchorX = drone.x;
+        const anchorY = drone.y + 13;
+        const dx = cargo.x - anchorX;
+        const dy = cargo.y - anchorY;
+        const d = Math.hypot(dx, dy) || 0.001;
+        const nx = dx / d;
+        const ny = dy / d;
+
+        if (d > ROPE_REST) {
+          const stretch = d - ROPE_REST;
+          const relVx = cargo.vx - drone.vx;
+          const relVy = cargo.vy - drone.vy;
+          const relAlong = relVx * nx + relVy * ny;
+          const springForce = stretch * ROPE_STIFFNESS + relAlong * ROPE_DAMPING;
+
+          // Cargo feels primary pull; drone feels realistic slight weight tug
+          cargo.vx -= nx * springForce * sdt * 2.6;
+          cargo.vy -= ny * springForce * sdt * 2.6;
+          drone.vx += nx * springForce * sdt * 0.58;
+          drone.vy += ny * springForce * sdt * 0.58;
+
+          // Hard safety clamp on max stretch
+          if (d > ROPE_MAX_STRETCH) {
+            const pull = d - ROPE_MAX_STRETCH;
+            cargo.x -= nx * pull * 0.85;
+            cargo.y -= ny * pull * 0.85;
+            drone.x += nx * pull * 0.15;
+            drone.y += ny * pull * 0.15;
+          }
+        }
+
+        // Smooth visual tilt torque for dangling box
+        const targetAng = clamp(-Math.atan2(dx, Math.max(12, dy)) * 0.85, -0.75, 0.75);
+        cargo.angVel += (targetAng - cargo.angle) * 28 * sdt;
+        cargo.angVel *= Math.pow(0.86, sdt * 60);
+        cargo.angle += cargo.angVel * sdt;
+      } else {
+        // Unattached cargo floats gently over start pad
+        const hoverY = level.cargoSpawn.y + Math.sin(cargo.bobPhase) * 6;
+        cargo.x = level.cargoSpawn.x;
+        cargo.y = hoverY;
+        cargo.angle = Math.sin(cargo.bobPhase * 0.8) * 0.05;
+
+        // Magnetic grapple pickup!
+        if (dist(drone.x, drone.y, cargo.x, cargo.y) <= GRAB_RADIUS) {
+          cargo.attached = true;
+          cargo.vx = drone.vx * 0.35;
+          cargo.vy = drone.vy * 0.35;
+          Sound.pickup();
+          emitRing(cargo.x, cargo.y, '#ffb703', 58, 0.3);
+          FX.spawnPopup(cargo.x, cargo.y - 30, 'CARGO LOCKED', '#00e5ff', 20, 0.85);
+        }
+      }
+
+      // Frame-rate independent damping
+      const dDrag = Math.pow(DRONE_DRAG_60, sdt * 60);
+      drone.vx *= dDrag;
+      drone.vy *= dDrag;
+      const ds = Math.hypot(drone.vx, drone.vy);
+      if (ds > MAX_DRONE_SPEED) {
+        drone.vx = (drone.vx / ds) * MAX_DRONE_SPEED;
+        drone.vy = (drone.vy / ds) * MAX_DRONE_SPEED;
+      }
+
+      drone.x += drone.vx * sdt;
+      drone.y += drone.vy * sdt;
+
+      if (cargo.attached) {
+        const cDrag = Math.pow(CARGO_DRAG_60, sdt * 60);
+        cargo.vx *= cDrag;
+        cargo.vy *= cDrag;
+        const cs = Math.hypot(cargo.vx, cargo.vy);
+        if (cs > MAX_CARGO_SPEED) {
+          cargo.vx = (cargo.vx / cs) * MAX_CARGO_SPEED;
+          cargo.vy = (cargo.vy / cs) * MAX_CARGO_SPEED;
+        }
+        cargo.x += cargo.vx * sdt;
+        cargo.y += cargo.vy * sdt;
+      }
+
+      // Wall collisions
+      const onDroneBump = (spd, hx, hy) => {
+        if (spd > 65) {
+          emitParticles(hx, hy, 5, {
+            colors: ['#00e5ff', '#ffffff', '#ff9e00'],
+            speedMin: 40, speedMax: 160, sizeMin: 1.5, sizeMax: 3.2, lifeMin: 0.14, lifeMax: 0.32
+          });
+          Sound.bump(Math.min(0.65, spd / 360));
+          if (spd > 155) FX.shake(Math.min(5, spd / 65), 0.12);
+        }
+      };
+
+      const onCargoBump = (spd, hx, hy) => {
+        if (spd > 50) {
+          emitParticles(hx, hy, spd > SAFE_IMPACT_SPEED ? 8 : 3, {
+            colors: spd > SAFE_IMPACT_SPEED ? ['#ff2a6d', '#ffb703'] : ['#ffd166', '#ffffff'],
+            speedMin: 35, speedMax: 150, sizeMin: 1.5, sizeMax: 3.2, lifeMin: 0.14, lifeMax: 0.32
+          });
+        }
+        if (spd > SAFE_IMPACT_SPEED && cargo.dmgCooldown <= 0 && cargo.invuln <= 0) {
+          const dmg = Math.min(MAX_SINGLE_BUMP_DMG, Math.max(6, (spd - SAFE_IMPACT_SPEED) * 0.11));
+          cargo.dmgCooldown = CARGO_DAMAGE_COOLDOWN;
+          damageCargo(dmg, hx, hy, false);
+        } else if (spd > 75 && cargo.dmgCooldown <= 0) {
+          Sound.bump(0.28);
+        }
+      };
+
+      for (const w of level.walls) {
+        resolveCircleRect(drone, DRONE_R, w, 0.48, onDroneBump, 0, 0);
+        if (cargo.attached) {
+          resolveCircleRect(cargo, CARGO_HALF, w, 0.32, onCargoBump, 0, 0);
+        }
+      }
+
+      // Moving hazard blocks
+      for (const m of activeMovers) {
+        resolveCircleRect(drone, DRONE_R, m, 0.58, onDroneBump, m.vx, m.vy);
+        if (cargo.attached) {
+          resolveCircleRect(cargo, CARGO_HALF, m, 0.48, onCargoBump, m.vx, m.vy);
+        }
+      }
+
+      // Laser gate checks
+      for (const l of activeLasers) {
+        if (l.state !== 'on') continue;
+        // Drone laser hit conducts shock to attached cargo & knocks drone back
+        if (drone.invuln <= 0 && distPointToSegment(drone.x, drone.y, l.x1, l.y1, l.x2, l.y2) < DRONE_R + 5) {
+          drone.invuln = LASER_IFRAME;
+          const pushX = drone.x < l.x1 ? -190 : 190;
+          drone.vx = pushX;
+          drone.vy -= 40;
+          if (cargo.attached) {
+            damageCargo(LASER_DMG, drone.x, drone.y, true);
+          } else {
+            Sound.zap();
+            FX.shake(7, 0.22);
+            emitParticles(drone.x, drone.y, 12, {
+              colors: ['#ff2a6d', '#00e5ff'], speedMin: 70, speedMax: 220, lifeMin: 0.16, lifeMax: 0.35
+            });
+          }
+        }
+        // Direct cargo laser hit
+        if (cargo.attached && cargo.invuln <= 0 && distPointToSegment(cargo.x, cargo.y, l.x1, l.y1, l.x2, l.y2) < CARGO_HALF + 5) {
+          cargo.invuln = LASER_IFRAME;
+          damageCargo(LASER_DMG, cargo.x, cargo.y, true);
+        }
+      }
+
+      // Check Delivery Zone touchdown!
+      if (cargo.attached && !cargo.delivered && !cargo.shattered) {
+        const pad = level.deliveryPad;
+        const cargoInX = cargo.x >= pad.x - 10 && cargo.x <= pad.x + pad.w + 10;
+        const cargoInY = cargo.y + CARGO_HALF >= pad.y - 26 && cargo.y - CARGO_HALF <= pad.y + 18;
+        const droneInX = drone.x >= pad.x - 18 && drone.x <= pad.x + pad.w + 18;
+        const droneInY = drone.y + DRONE_R >= pad.y - 95 && drone.y <= pad.y + 14;
+
+        if ((cargoInX && cargoInY) || (droneInX && droneInY)) {
+          deliveryHold += sdt;
+          // Gentle magnetic settling pull onto pad center
+          const padCx = pad.x + pad.w * 0.5;
+          cargo.vx += (padCx - cargo.x) * 4.5 * sdt;
+          cargo.vx *= Math.pow(0.92, sdt * 60);
+          if (deliveryHold >= DELIVERY_HOLD_TIME) {
+            completeDelivery();
+          }
+        } else {
+          deliveryHold = Math.max(0, deliveryHold - sdt * 1.4);
+        }
+      }
+    }
+
+    function updateHUD() {
+      const hpPct = Math.round(cargo.hp);
+      const enPct = Math.round(drone.energy);
+      barCargo.style.width = `${hpPct}%`;
+      valCargo.textContent = `${hpPct}%`;
+      barEnergy.style.width = `${enPct}%`;
+      valEnergy.textContent = `${enPct}%`;
+      hudScore.textContent = String(totalScore);
+      hudTime.textContent = `${levelTime.toFixed(1)}s`;
+    }
+
+    // =========================================================================
+    // RENDERING (Crisp Vector Canvas Graphics)
+    // =========================================================================
+    function render() {
+      // Clear background
+      ctx.fillStyle = '#060a16';
+      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+
+      drawParallaxBackdrop();
+
+      ctx.save();
+      ctx.translate(-Math.round(cam.x + cameraShake.x), -Math.round(cam.y + cameraShake.y));
+
+      drawWorldGrid();
+      drawGravityWells();
+      drawEnergyNodes();
+      drawPads();
+      drawWalls();
+      drawMovers();
+      drawLasers();
+      drawRopeAndCargo();
+      drawDrone();
+      drawParticles();
+      drawPopups();
+
+      ctx.restore();
+
+      // Subtle screen-space direction hint if goal or cargo is offscreen
+      if (gameState === 'playing' && !cargo.delivered && !cargo.shattered) {
+        drawOffscreenIndicator();
+        drawAimReticle();
+      }
+    }
+
+    function drawParallaxBackdrop() {
+      // Deep atmospheric radial glow
+      const bgGrad = ctx.createRadialGradient(DESIGN_W * 0.5, DESIGN_H * 0.25, 40, DESIGN_W * 0.5, DESIGN_H * 0.5, DESIGN_W * 0.72);
+      bgGrad.addColorStop(0, '#0c1830');
+      bgGrad.addColorStop(0.55, '#070b18');
+      bgGrad.addColorStop(1, '#04060d');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+
+      // Stars
+      for (const s of stars) {
+        const sx = ((s.x - cam.x * s.p) % DESIGN_W + DESIGN_W) % DESIGN_W;
+        const sy = ((s.y - cam.y * s.p) % DESIGN_H + DESIGN_H) % DESIGN_H;
+        ctx.globalAlpha = s.a;
+        ctx.fillStyle = s.hue;
+        ctx.fillRect(sx, sy, s.r, s.r);
+      }
+      ctx.globalAlpha = 1;
+
+      // Distant futuristic skyline silhouettes
+      const skyOffX = -(cam.x * 0.14) % (DESIGN_W + 400);
+      ctx.fillStyle = 'rgba(12, 22, 42, 0.55)';
+      for (const b of skyline) {
+        const bx = b.x + skyOffX;
+        const wrappedX = bx < -b.w ? bx + DESIGN_W + 400 : bx;
+        ctx.fillRect(wrappedX, DESIGN_H - b.h, b.w, b.h);
+        if (b.lit) {
+          ctx.fillStyle = 'rgba(0, 229, 255, 0.11)';
+          ctx.fillRect(wrappedX + 8, DESIGN_H - b.h + 12, b.w - 16, 4);
+          ctx.fillStyle = 'rgba(12, 22, 42, 0.55)';
+        }
+      }
+    }
+
+    function drawWorldGrid() {
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.045)';
+      ctx.lineWidth = 1;
+      const step = 64;
+      const startX = Math.floor(cam.x / step) * step;
+      const endX = Math.min(level.worldW, cam.x + DESIGN_W + step);
+      const startY = Math.floor(cam.y / step) * step;
+      const endY = Math.min(level.worldH, cam.y + DESIGN_H + step);
+
+      ctx.beginPath();
+      for (let x = startX; x <= endX; x += step) {
+        ctx.moveTo(x, startY);
+        ctx.lineTo(x, endY);
+      }
+      for (let y = startY; y <= endY; y += step) {
+        ctx.moveTo(startX, y);
+        ctx.lineTo(endX, y);
+      }
+      ctx.stroke();
+    }
+
+    function drawGravityWells() {
+      for (const gw of level.gravityWells) {
+        const pulse = 0.5 + 0.5 * Math.sin(globalTime * 3);
+        const grad = ctx.createRadialGradient(gw.x, gw.y, 12, gw.x, gw.y, gw.radius);
+        grad.addColorStop(0, 'rgba(255, 42, 133, 0.35)');
+        grad.addColorStop(0.22, 'rgba(155, 93, 229, 0.22)');
+        grad.addColorStop(0.7, 'rgba(114, 9, 183, 0.07)');
+        grad.addColorStop(1, 'rgba(114, 9, 183, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(gw.x, gw.y, gw.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Swirling concentric arcs
+        ctx.save();
+        ctx.translate(gw.x, gw.y);
+        for (let r = 0; r < 3; r++) {
+          const rad = 52 + r * 68;
+          const rot = globalTime * (1.2 - r * 0.28) + r * 2.1;
+          ctx.strokeStyle = r === 0 ? 'rgba(255, 90, 175, 0.45)' : 'rgba(155, 93, 229, 0.26)';
+          ctx.lineWidth = r === 0 ? 2.5 : 1.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, rad, rot, rot + Math.PI * 1.1);
+          ctx.stroke();
+        }
+        // Core singularity
+        ctx.fillStyle = `rgba(255, 110, 190, ${0.65 + pulse * 0.25})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, 12 + pulse * 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#190524';
+        ctx.beginPath();
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Label
+        ctx.fillStyle = 'rgba(232, 180, 255, 0.65)';
+        ctx.font = '700 18px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('GRAVITY WELL', gw.x, gw.y + 38);
+      }
+    }
+
+    function drawEnergyNodes() {
+      for (const n of level.energyNodes) {
+        const isActive = drone.chargingNode === n;
+        const pulse = 0.5 + 0.5 * Math.sin(globalTime * 4 + n.x * 0.02);
+
+        // Charge aura ring
+        ctx.save();
+        ctx.strokeStyle = isActive ? 'rgba(0, 240, 255, 0.62)' : `rgba(0, 229, 255, ${0.14 + pulse * 0.1})`;
+        ctx.lineWidth = isActive ? 2.5 : 1.5;
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, NODE_RECHARGE_RADIUS, globalTime * 0.35, globalTime * 0.35 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Energy tether beam to drone when recharging
+        if (isActive && drone.energy < 99.5) {
+          ctx.strokeStyle = 'rgba(0, 240, 255, 0.72)';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(n.x, n.y);
+          const midX = (n.x + drone.x) * 0.5 + (Math.random() - 0.5) * 14;
+          const midY = (n.y + drone.y) * 0.5 + (Math.random() - 0.5) * 14;
+          ctx.lineTo(midX, midY);
+          ctx.lineTo(drone.x, drone.y);
+          ctx.stroke();
+        }
+
+        // Glow core
+        const g = ctx.createRadialGradient(n.x, n.y, 4, n.x, n.y, 42);
+        g.addColorStop(0, 'rgba(0, 240, 255, 0.75)');
+        g.addColorStop(0.5, 'rgba(0, 229, 255, 0.22)');
+        g.addColorStop(1, 'rgba(0, 229, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, 42, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Floating diamond crystal
+        ctx.translate(n.x, n.y + Math.sin(globalTime * 3.2 + n.y) * 4);
+        ctx.rotate(globalTime * 1.1);
+        ctx.fillStyle = '#09243b';
+        ctx.strokeStyle = '#00f0ff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -16);
+        ctx.lineTo(13, 0);
+        ctx.lineTo(0, 16);
+        ctx.lineTo(-13, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner spark
+        ctx.fillStyle = '#aefaff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5 + pulse * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawPads() {
+      // START PAD (Cyan)
+      const sp = level.startPad;
+      ctx.fillStyle = '#0c1f33';
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(sp.x, sp.y, sp.w, sp.h);
+      ctx.strokeRect(sp.x, sp.y, sp.w, sp.h);
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.78)';
+      ctx.font = '800 19px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('START', sp.x + sp.w * 0.5, sp.y + 42);
+
+      // DELIVERY ZONE PAD (Emerald green with animated beacon & arrows)
+      const dp = level.deliveryPad;
+      const dCx = dp.x + dp.w * 0.5;
+      const glowScale = visualFX.padGlowScale;
+
+      // Vertical beacon light column
+      const colGrad = ctx.createLinearGradient(0, dp.y, 0, dp.y - 165 * glowScale);
+      colGrad.addColorStop(0, cargo.attached ? 'rgba(0, 245, 155, 0.34)' : 'rgba(0, 245, 155, 0.14)');
+      colGrad.addColorStop(1, 'rgba(0, 245, 155, 0)');
+      ctx.fillStyle = colGrad;
+      ctx.fillRect(dp.x + 4, dp.y - 165 * glowScale, dp.w - 8, 165 * glowScale);
+
+      // Animated descending chevron arrows
+      ctx.strokeStyle = cargo.attached ? '#00f59b' : 'rgba(0, 245, 155, 0.45)';
+      ctx.lineWidth = 3;
+      const arrowOffset = (globalTime * 42) % 36;
+      for (let i = 0; i < 3; i++) {
+        const ay = dp.y - 115 + ((i * 36 + arrowOffset) % 108);
+        const alpha = 1 - Math.abs(ay - (dp.y - 60)) / 65;
+        ctx.globalAlpha = clamp(alpha, 0.15, 0.9);
+        ctx.beginPath();
+        ctx.moveTo(dCx - 20, ay - 9);
+        ctx.lineTo(dCx, ay + 7);
+        ctx.lineTo(dCx + 20, ay - 9);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // Pad body
+      ctx.fillStyle = '#072a1d';
+      ctx.strokeStyle = '#00f59b';
+      ctx.lineWidth = 3;
+      ctx.fillRect(dp.x, dp.y, dp.w, dp.h);
+      ctx.strokeRect(dp.x, dp.y, dp.w, dp.h);
+
+      // Landing progress fill bar on pad when holding steady
+      if (deliveryHold > 0.01 && !cargo.delivered) {
+        const frac = clamp(deliveryHold / DELIVERY_HOLD_TIME, 0, 1);
+        ctx.fillStyle = '#00f59b';
+        ctx.fillRect(dp.x + 3, dp.y + 3, (dp.w - 6) * frac, dp.h - 6);
+      }
+
+      ctx.fillStyle = '#5effc3';
+      ctx.font = '900 19px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('DELIVERY ZONE', dCx, dp.y + 42);
+      if (!cargo.attached && !cargo.delivered) {
+        ctx.fillStyle = 'rgba(255, 183, 3, 0.88)';
+        ctx.font = '800 18px system-ui, sans-serif';
+        ctx.fillText('(CARGO NEEDED)', dCx, dp.y - 128);
+      }
+    }
+
+    function drawWalls() {
+      for (const w of level.walls) {
+        ctx.fillStyle = '#11192e';
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+
+        // Subtle inner tech bevel
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.14)';
+        ctx.lineWidth = 1.5;
+        if (w.w > 18 && w.h > 18) {
+          ctx.strokeRect(w.x + 6, w.y + 6, w.w - 12, w.h - 12);
+        }
+
+        // Crisp neon border
+        ctx.strokeStyle = '#2d8be8';
+        ctx.lineWidth = 2.2;
+        ctx.strokeRect(w.x, w.y, w.w, w.h);
+      }
+    }
+
+    function drawMovers() {
+      for (const m of activeMovers) {
+        // Draw visible track rail
+        ctx.strokeStyle = 'rgba(255, 42, 109, 0.25)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        if (m.axis === 'x') {
+          ctx.moveTo(m.baseX - m.range + m.w * 0.5, m.baseY + m.h * 0.5);
+          ctx.lineTo(m.baseX + m.range + m.w * 0.5, m.baseY + m.h * 0.5);
+        } else {
+          ctx.moveTo(m.baseX + m.w * 0.5, m.baseY - m.range + m.h * 0.5);
+          ctx.lineTo(m.baseX + m.w * 0.5, m.baseY + m.range + m.h * 0.5);
+        }
+        ctx.stroke();
+
+        // Block body
+        ctx.fillStyle = '#291026';
+        ctx.strokeStyle = '#ff2a6d';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(m.x, m.y, m.w, m.h);
+        ctx.strokeRect(m.x, m.y, m.w, m.h);
+
+        // Diagonal caution stripes
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(m.x + 2, m.y + 2, m.w - 4, m.h - 4);
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(255, 183, 3, 0.42)';
+        ctx.lineWidth = 6;
+        for (let sx = -m.h; sx < m.w + m.h; sx += 18) {
+          ctx.beginPath();
+          ctx.moveTo(m.x + sx, m.y);
+          ctx.lineTo(m.x + sx + m.h, m.y + m.h);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawLasers() {
+      for (const l of activeLasers) {
+        if (l.state === 'on') {
+          // Outer neon beam glow
+          ctx.strokeStyle = 'rgba(255, 42, 109, 0.35)';
+          ctx.lineWidth = 16;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(l.x1, l.y1);
+          ctx.lineTo(l.x2, l.y2);
+          ctx.stroke();
+
+          // Hot white/pink core
+          const flicker = 0.85 + Math.random() * 0.15;
+          ctx.strokeStyle = `rgba(255, 75, 130, ${flicker})`;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(l.x1, l.y1);
+          ctx.lineTo(l.x2, l.y2);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(l.x1, l.y1);
+          ctx.lineTo(l.x2, l.y2);
+          ctx.stroke();
+        } else if (l.state === 'warn') {
+          // Clear blinking warning telegraph
+          const blink = Math.sin(globalTime * 36) > 0;
+          ctx.strokeStyle = blink ? 'rgba(255, 183, 3, 0.9)' : 'rgba(255, 42, 109, 0.45)';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([10, 8]);
+          ctx.beginPath();
+          ctx.moveTo(l.x1, l.y1);
+          ctx.lineTo(l.x2, l.y2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Emitters at endpoints
+        [{ x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }].forEach(pt => {
+          ctx.fillStyle = '#25142b';
+          ctx.strokeStyle = l.state === 'on' ? '#ff2a6d' : (l.state === 'warn' ? '#ffb703' : '#7b5b7a');
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = l.state === 'on' ? '#ff99bb' : (l.state === 'warn' ? '#ffd166' : '#433245');
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+    }
+
+    function drawRopeAndCargo() {
+      if (cargo.shattered) return;
+
+      // Dangling springy rope when attached
+      if (cargo.attached) {
+        const ax = drone.x;
+        const ay = drone.y + 13;
+        const bx = cargo.x - Math.sin(cargo.angle) * (CARGO_HALF - 2);
+        const by = cargo.y - Math.cos(cargo.angle) * (CARGO_HALF - 2);
+        const d = dist(ax, ay, bx, by);
+        const slack = Math.max(0, ROPE_REST - d) * 0.55;
+        const midX = (ax + bx) * 0.5;
+        const midY = (ay + by) * 0.5 + slack;
+
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.quadraticCurveTo(midX, midY, bx, by);
+        ctx.stroke();
+
+        ctx.strokeStyle = d > ROPE_REST * 1.3 ? '#ffb703' : '#7ceeff';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.quadraticCurveTo(midX, midY, bx, by);
+        ctx.stroke();
+      } else {
+        // Pulsing grab zone ring around floating package on Start Pad
+        const p = 0.5 + 0.5 * Math.sin(globalTime * 4.5);
+        ctx.strokeStyle = `rgba(0, 229, 255, ${0.25 + p * 0.35})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([7, 7]);
+        ctx.beginPath();
+        ctx.arc(cargo.x, cargo.y, 38 + p * 6, globalTime, globalTime + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#aefaff';
+        ctx.font = '800 19px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('GRAB CARGO', cargo.x, cargo.y - 46);
+      }
+
+      // Draw Fragile Cargo Box
+      const flicker = cargo.invuln > 0 && Math.floor(globalTime * 24) % 2 === 0;
+      if (flicker) return;
+
+      const hpFrac = cargo.hp / 100;
+      const borderCol = hpFrac > 0.6 ? '#ffb703' : (hpFrac > 0.3 ? '#ff7b00' : '#ff2a6d');
+
+      ctx.save();
+      ctx.translate(cargo.x, cargo.y);
+      ctx.rotate(cargo.angle);
+
+      const s = CARGO_HALF * 2;
+      ctx.fillStyle = '#241b0e';
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 2.8;
+      ctx.fillRect(-CARGO_HALF, -CARGO_HALF, s, s);
+      ctx.strokeRect(-CARGO_HALF, -CARGO_HALF, s, s);
+
+      // Packing cross tape / fragile diamond icon
+      ctx.fillStyle = 'rgba(255, 183, 3, 0.25)';
+      ctx.fillRect(-CARGO_HALF + 3, -4, s - 6, 8);
+      ctx.fillRect(-4, -CARGO_HALF + 3, 8, s - 6);
+
+      ctx.fillStyle = borderCol;
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Procedural cracks when damaged
+      if (hpFrac < 0.72) {
+        ctx.strokeStyle = '#ff9cb8';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-10, -10);
+        ctx.lineTo(-2, -1);
+        ctx.lineTo(-6, 9);
+        ctx.stroke();
+      }
+      if (hpFrac < 0.42) {
+        ctx.beginPath();
+        ctx.moveTo(10, -9);
+        ctx.lineTo(2, 2);
+        ctx.lineTo(11, 10);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawDrone() {
+      const flicker = drone.invuln > 0 && Math.floor(globalTime * 24) % 2 === 0;
+      if (flicker) return;
+
+      // Subtle directional recoil preview arrow behind drone
+      if (gameState === 'playing' && !cargo.delivered) {
+        const rx = -Math.cos(drone.aimAngle);
+        const ry = -Math.sin(drone.aimAngle);
+        ctx.strokeStyle = 'rgba(0, 245, 155, 0.42)';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([4, 5]);
+        ctx.beginPath();
+        ctx.moveTo(drone.x + rx * 26, drone.y + ry * 26);
+        ctx.lineTo(drone.x + rx * 52, drone.y + ry * 52);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.save();
+      ctx.translate(drone.x, drone.y);
+
+      // Subtle tilt based on horizontal velocity
+      const tilt = clamp(drone.vx / 900, -0.32, 0.32);
+      ctx.rotate(tilt);
+
+      // Spinning twin rotors
+      const rotorW = 16 + Math.sin(drone.rotorPhase) * 6;
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      // Left strut & rotor
+      ctx.moveTo(-12, -6); ctx.lineTo(-21, -13);
+      ctx.moveTo(-21 - rotorW * 0.5, -15); ctx.lineTo(-21 + rotorW * 0.5, -15);
+      // Right strut & rotor
+      ctx.moveTo(12, -6); ctx.lineTo(21, -13);
+      ctx.moveTo(21 - rotorW * 0.5, -15); ctx.lineTo(21 + rotorW * 0.5, -15);
+      ctx.stroke();
+
+      // Chassis glow
+      const bodyGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 30);
+      bodyGlow.addColorStop(0, 'rgba(0, 229, 255, 0.38)');
+      bodyGlow.addColorStop(1, 'rgba(0, 229, 255, 0)');
+      ctx.fillStyle = bodyGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 30, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Main futuristic chassis
+      ctx.fillStyle = '#132238';
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-16, -6);
+      ctx.lineTo(0, -13);
+      ctx.lineTo(16, -6);
+      ctx.lineTo(14, 9);
+      ctx.lineTo(0, 14);
+      ctx.lineTo(-14, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing visor eye
+      ctx.fillStyle = drone.energy < 20 ? '#ff2a6d' : '#00f59b';
+      ctx.beginPath();
+      ctx.arc(0, -1, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-1.5, -2.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bottom grapple hitch
+      ctx.fillStyle = '#ffb703';
+      ctx.fillRect(-4, 12, 8, 4);
+
+      ctx.restore();
+
+      // Rotating Recoil Blaster Cannon (always points exactly along aimAngle)
+      ctx.save();
+      ctx.translate(drone.x, drone.y);
+      ctx.rotate(drone.aimAngle);
+      const kick = drone.recoilKick * 8;
+      ctx.fillStyle = '#1f334f';
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 2;
+      ctx.fillRect(6 - kick, -5, 21, 10);
+      ctx.strokeRect(6 - kick, -5, 21, 10);
+      ctx.fillStyle = '#00f59b';
+      ctx.fillRect(22 - kick, -3.5, 5, 7);
+      ctx.restore();
+    }
+
+    function drawParticles() {
+      for (const pt of particles) {
+        const t = pt.life / pt.maxLife;
+        const alpha = Math.max(0, 1 - t);
+        ctx.globalAlpha = alpha;
+        if (pt.shape === 'ring') {
+          ctx.strokeStyle = pt.color;
+          ctx.lineWidth = Math.max(1, 3.5 * (1 - t));
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (pt.shape === 'confetti' || pt.shape === 'shard') {
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.rot);
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(-pt.size * 0.6, -pt.size * 0.35, pt.size * 1.2, pt.size * 0.7);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size * (1 - t * 0.45), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawPopups() {
+      ctx.textAlign = 'center';
+      for (const p of popups) {
+        ctx.save();
+        ctx.globalAlpha = clamp(p.alpha, 0, 1);
+        ctx.translate(p.x, p.y + p.yOffset);
+        ctx.scale(p.scale, p.scale);
+        ctx.font = `900 ${p.size}px system-ui, sans-serif`;
+        ctx.strokeStyle = 'rgba(4, 7, 15, 0.85)';
+        ctx.lineWidth = 4.5;
+        ctx.strokeText(p.text, 0, 0);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    function drawOffscreenIndicator() {
+      const target = cargo.attached
+        ? { x: level.deliveryPad.x + level.deliveryPad.w * 0.5, y: level.deliveryPad.y - 20, color: '#00f59b', label: 'DROP' }
+        : { x: cargo.x, y: cargo.y, color: '#ffb703', label: 'CARGO' };
+
+      const sx = target.x - cam.x;
+      const sy = target.y - cam.y;
+      const margin = 52;
+      if (sx >= 24 && sx <= DESIGN_W - 24 && sy >= 24 && sy <= DESIGN_H - 24) return;
+
+      const ang = Math.atan2(sy - DESIGN_H * 0.5, sx - DESIGN_W * 0.5);
+      const ix = clamp(sx, margin, DESIGN_W - margin);
+      const iy = clamp(sy, margin + 40, DESIGN_H - margin);
+
+      ctx.save();
+      ctx.translate(ix, iy);
+      ctx.fillStyle = 'rgba(6, 12, 24, 0.86)';
+      ctx.strokeStyle = target.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.fillStyle = target.color;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(-7, -8);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(-7, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawAimReticle() {
+      let rx, ry;
+      if (input.usingKeyboardAim) {
+        rx = drone.x - cam.x + Math.cos(drone.aimAngle) * input.kbCursorDist;
+        ry = drone.y - cam.y + Math.sin(drone.aimAngle) * input.kbCursorDist;
+      } else {
+        rx = input.pointerX;
+        ry = input.pointerY;
+      }
+
+      // Faint aim line from drone
+      const dsx = drone.x - cam.x;
+      const dsy = drone.y - cam.y;
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 8]);
+      ctx.beginPath();
+      ctx.moveTo(dsx, dsy);
+      ctx.lineTo(rx, ry);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Reticle ring
+      ctx.strokeStyle = drone.energy < ENERGY_COST ? '#ff2a6d' : '#00e5ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 11, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // =========================================================================
+    // MAIN REQUESTANIMATIONFRAME LOOP (strict dt <= 0.05s)
+    // =========================================================================
+    let lastTime = performance.now();
+
+    function loop(currentTime) {
+      const dt = Math.min((currentTime - lastTime) / 1000, 0.05);
+      lastTime = currentTime;
+
+      updateSimulation(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    // Boot
+    initBackdrop();
+    loadLevel(0, false);
+    startHighScore.textContent = `BEST SCORE: ${highScore}`;
+    setState('start');
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
