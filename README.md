@@ -23,13 +23,24 @@ A lightweight, single-file HTML5/JavaScript anti-gravity delivery game built for
 
 ## Controls
 
-| Action | Mouse / Touch | Keyboard |
+Controls automatically adapt via a single `getInputMode()` helper (preferring CrazyGames SDK device info when present, otherwise detecting mobile with `(pointer: coarse)` + `Math.min(innerWidth, innerHeight) < 900` so touchscreen laptops stay in desktop mode):
+
+### Desktop Mode
+| Action | Mouse | Keyboard |
 | :--- | :--- | :--- |
-| **Aim Blaster** | Move cursor / touch drag | `W` `A` `S` `D` or `Arrow Keys` |
-| **Fire (Recoil Boost)** | Click / Tap (hold for auto-fire) | `Space` or `X` |
+| **Aim Blaster** | Move mouse cursor | `W` `A` `S` `D` or `Arrow Keys` |
+| **Fire (Recoil Boost)** | Click (hold for auto-fire) | `Space` or `X` |
 | **Pause / Resume** | `⏸ PAUSE` button | `P` or `Esc` |
 | **Restart Current Level** | Pause menu → `RESTART LEVEL` | `R` |
 | **Mute / Unmute SFX** | `🔊 SFX` / `🔇 OFF` button | `M` |
+
+*All on-screen touch controls are completely hidden in desktop mode.*
+
+### Mobile Mode
+- **Drag to Aim**: Use the bottom-left virtual **Aim Pad** (or drag anywhere on the canvas).
+- **Blast**: Tap or hold the bottom-right **FIRE** button (multi-touch safe so you can aim and fire simultaneously).
+- **Pause & Sound**: Fixed top-right `⏸ PAUSE` and `🔊 SFX` buttons with safe-area padding.
+- **Portrait Phones (`< 768px`)**: The arena fills `100dvh` cleanly with adaptive camera framing instead of a tiny horizontal strip, and shows a subtle `Rotate for best view` hint on the start screen.
 
 ---
 
@@ -92,10 +103,13 @@ Each completed level awards up to **200 points** (**1,000 max** across all 5 lev
 
 - **Single-file app**: Everything (HTML, CSS, Canvas 2D renderer, physics, levels, and Web Audio synthesizer) lives inside [index.html](./index.html).
 - **Relative paths only**: No external CDNs, fonts, audio links, or absolute `/` paths.
-- **Responsive 16:9 canvas**: Locked `1280×720` design resolution scaled dynamically with dark bars; UI text stays readable (`>= 11px`) even at `800×450` iframe size.
+- **Responsive layout & safe-area HUD**: Locked `1280×720` (16:9) design resolution on desktop/landscape and full `100dvh` adaptive framing on portrait phones (`< 768px`). `SFX` and `PAUSE` live in a fixed top bar using `env(safe-area-inset-top)` with `pointer-events: none` on the bar container and `pointer-events: auto` only on buttons. Modals use `max-height: calc(100dvh - 96px)` and `overflow-y: auto` so top buttons never overlap instructions or borders.
+- **Device-specific UI**: Separate desktop vs mobile hints and thumb-friendly mobile touch controls (`>= 48px × 48px`, `touch-action: none`).
+- **Build size**: Single lightweight HTML file (~45 KB), well under CrazyGames' 20 MB mobile homepage limit.
 - **No custom fullscreen button**: Fully compliant with CrazyGames embedding rules.
 - **Delta-time (`dt`) physics**: `dt = Math.min((currentTime - lastTime) / 1000, 0.05)` with 120Hz-equivalent internal sub-stepping, exponential damping, and overshoot-preserving auto-fire cadence so gameplay feels identical at 60Hz, 120Hz, 144Hz, and 165Hz.
 - **Unified Web Audio API**: Synthesizes all sound effects procedurally with zero `.mp3`/`.wav` dependencies; automatically suspends audio and pauses gameplay on `visibilitychange` (tab hidden).
+- **Local GSAP safety**: All GSAP calls are guarded with `if (window.gsap)` so missing `./gsap.min.js` never throws errors.
 - **State machine**: `'start'`, `'playing'`, `'paused'`, `'level_win'`, `'game_over'`, `'victory'`.
 
 ---
