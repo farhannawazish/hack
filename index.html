@@ -1125,7 +1125,7 @@
   <!-- Dedicated Fixed Top HUD Bar (pointer-events: none; buttons opt back in) -->
   <header id="top-bar">
     <div class="top-bar-left">
-      <div class="hud-pill"><span class="lbl">LVL</span><span id="hud-level">1/12</span> · <span id="hud-level-name">TUTORIAL</span></div>
+      <div class="hud-pill"><span id="hud-level-prefix" class="lbl">LVL</span><span id="hud-level">1/12</span> · <span id="hud-level-name">LAUNCH BAY</span></div>
       <div class="hud-bars">
         <div class="bar-row">
           <span class="bar-label">CARGO</span>
@@ -1449,6 +1449,7 @@
     const ctx = canvas.getContext('2d');
     const btnMute = document.getElementById('btn-mute');
     const btnPause = document.getElementById('btn-pause');
+    const hudLevelPrefix = document.getElementById('hud-level-prefix');
     const hudLevel = document.getElementById('hud-level');
     const hudLevelName = document.getElementById('hud-level-name');
     const barCargo = document.getElementById('bar-cargo');
@@ -2061,26 +2062,49 @@
     };
 
     // =========================================================================
-    // LEVEL DEFINITIONS (12 Escalating Levels — Verified Clearances)
+    // STANDALONE TUTORIAL STAGE (LVL 0 — Separate from Sector 1..12)
+    // =========================================================================
+    const TUTORIAL_LEVEL = {
+      name: 'FLIGHT DRILL',
+      worldW: 1280, worldH: 720, parTime: 25,
+      startPad: { x: 110, y: 570, w: 150, h: 20 },
+      droneSpawn: { x: 185, y: 445 }, cargoSpawn: { x: 185, y: 540 },
+      deliveryPad: { x: 1020, y: 570, w: 160, h: 20 },
+      walls: [
+        { x: 0, y: 0, w: 1280, h: 36 },
+        { x: 0, y: 684, w: 1280, h: 36 },
+        { x: 0, y: 36, w: 36, h: 648 },
+        { x: 1244, y: 36, w: 36, h: 648 },
+        { x: 560, y: 390, w: 160, h: 294 },
+        { x: 36, y: 590, w: 280, h: 94 },
+        { x: 964, y: 590, w: 280, h: 94 }
+      ],
+      energyNodes: [{ x: 640, y: 230 }],
+      lasers: [], movers: [], gravityWells: [], windZones: []
+    };
+
+    // =========================================================================
+    // LEVEL DEFINITIONS (12 Escalating Real Sectors — Verified Clearances)
     // =========================================================================
     const LEVELS = [
-      // LEVEL 1: TUTORIAL (Holographic 3-step tactical protocol)
+      // LEVEL 1: LAUNCH BAY (Standalone first delivery sector — no tutorial overlay)
       {
-        name: 'TUTORIAL',
-        worldW: 1280, worldH: 720, parTime: 20,
-        startPad: { x: 110, y: 570, w: 150, h: 20 },
-        droneSpawn: { x: 185, y: 445 }, cargoSpawn: { x: 185, y: 540 },
-        deliveryPad: { x: 1020, y: 570, w: 160, h: 20 },
+        name: 'LAUNCH BAY',
+        worldW: 1360, worldH: 740, parTime: 20,
+        startPad: { x: 95, y: 590, w: 145, h: 20 },
+        droneSpawn: { x: 168, y: 465 }, cargoSpawn: { x: 168, y: 560 },
+        deliveryPad: { x: 1110, y: 590, w: 135, h: 20 },
         walls: [
-          { x: 0, y: 0, w: 1280, h: 36 },
-          { x: 0, y: 684, w: 1280, h: 36 },
-          { x: 0, y: 36, w: 36, h: 648 },
-          { x: 1244, y: 36, w: 36, h: 648 },
-          { x: 560, y: 390, w: 160, h: 294 },
-          { x: 36, y: 590, w: 280, h: 94 },
-          { x: 964, y: 590, w: 280, h: 94 }
+          { x: 0, y: 0, w: 1360, h: 36 },
+          { x: 0, y: 704, w: 1360, h: 36 },
+          { x: 0, y: 36, w: 36, h: 668 },
+          { x: 1324, y: 36, w: 36, h: 668 },
+          { x: 36, y: 610, w: 265, h: 94 },
+          { x: 1055, y: 610, w: 269, h: 94 },
+          { x: 590, y: 380, w: 170, h: 324 },
+          { x: 620, y: 36, w: 110, h: 120 }
         ],
-        energyNodes: [{ x: 640, y: 230 }],
+        energyNodes: [{ x: 675, y: 265 }],
         lasers: [], movers: [], gravityWells: [], windZones: []
       },
 
@@ -2563,11 +2587,11 @@
     let endScreenDelay = 0;
     let pendingEndStats = null;
 
-    // Interactive 3-step Level 1 Tutorial state (0 = inactive, 1..3 = active step)
+    // Standalone Tutorial Mode state (separate from Levels 1..12)
+    let inTutorialMode = false;
     const tutorial = {
       active: false,
-      step: 0,
-      forceOnce: false
+      step: 0
     };
 
     const tutorialFX = { markerPulse: 0 };
@@ -2631,7 +2655,6 @@
       if (persist) markTutorialDone();
       tutorial.active = false;
       tutorial.step = 0;
-      tutorial.forceOnce = false;
       FX.hideTutorialBanner();
     }
 
@@ -2796,11 +2819,10 @@
     }
 
     // =========================================================================
-    // LEVEL LOADING & RESET
+    // LEVEL & TUTORIAL STAGE LOADING / RESET
     // =========================================================================
-    function loadLevel(idx, keepScore = true) {
-      currentLevelIdx = clamp(idx, 0, LEVELS.length - 1);
-      level = LEVELS[currentLevelIdx];
+    function initStageEntities(stageDef) {
+      level = stageDef;
       levelTime = 0;
       deliveryHold = 0;
       hitstopTimer = 0;
@@ -2810,8 +2832,6 @@
       popups = [];
       visualFX.padGlowScale = 1;
       clearActiveInputs();
-      if (!keepScore) totalScore = 0;
-      levelStartScore = totalScore;
 
       drone.x = level.droneSpawn.x;
       drone.y = level.droneSpawn.y;
@@ -2855,22 +2875,37 @@
       // Center camera safely within world bounds
       cam.x = clamp(drone.x - viewW * 0.42, 0, Math.max(0, level.worldW - viewW));
       cam.y = clamp(drone.y - viewH * 0.52, 0, Math.max(0, level.worldH - viewH));
+    }
 
+    function loadTutorial() {
+      inTutorialMode = true;
+      initStageEntities(TUTORIAL_LEVEL);
+      hudLevelPrefix.textContent = '';
+      hudLevel.textContent = 'TUTORIAL';
+      hudLevelName.textContent = TUTORIAL_LEVEL.name;
+      updateHUD();
+      setTutorialStep(1, true);
+      setBanner('');
+    }
+
+    function loadLevel(idx, keepScore = true) {
+      inTutorialMode = false;
+      currentLevelIdx = clamp(idx, 0, LEVELS.length - 1);
+      if (!keepScore) totalScore = 0;
+      levelStartScore = totalScore;
+      initStageEntities(LEVELS[currentLevelIdx]);
+
+      hudLevelPrefix.textContent = 'LVL';
       hudLevel.textContent = `${currentLevelIdx + 1}/${LEVELS.length}`;
       hudLevelName.textContent = level.name;
       updateHUD();
 
-      // Activate 3-step tutorial automatically on first visit to Level 1 (or when forced via "?" button)
-      if (currentLevelIdx === 0 && (tutorial.forceOnce || !isTutorialDone())) {
-        setTutorialStep(1, true);
-        setBanner('');
-      } else {
-        tutorial.active = false;
-        tutorial.step = 0;
-        tutorialBanner.classList.remove('visible');
-        tutorialBanner.style.opacity = '0';
-        setBanner('GRAB CARGO TO BEGIN', '');
-      }
+      // Sectors 1..12 are always clean gameplay with no tutorial banner or lockouts
+      tutorial.active = false;
+      tutorial.step = 0;
+      tutorialBanner.classList.remove('visible');
+      tutorialBanner.style.opacity = '0';
+      setBanner('GRAB CARGO TO BEGIN', '');
     }
 
     // =========================================================================
@@ -2898,7 +2933,6 @@
           btn.addEventListener('click', () => {
             Sound.unlock();
             Sound.click();
-            tutorial.forceOnce = false;
             loadLevel(i, false);
             setState('playing');
           });
@@ -2935,7 +2969,7 @@
       } else if (newState === 'level_win') {
         FX.showOverlay(screens.level_win);
       } else if (newState === 'game_over') {
-        goLevel.textContent = `${currentLevelIdx + 1} / ${LEVELS.length}`;
+        goLevel.textContent = inTutorialMode ? 'TUTORIAL' : `${currentLevelIdx + 1} / ${LEVELS.length}`;
         goScore.textContent = String(totalScore);
         FX.showOverlay(screens.game_over);
       } else if (newState === 'victory') {
@@ -2949,10 +2983,16 @@
       }
     }
 
-    function startNewGame(forceTutorial = false) {
+    function startTutorial() {
       Sound.unlock();
       Sound.click();
-      tutorial.forceOnce = forceTutorial === true;
+      loadTutorial();
+      setState('playing');
+    }
+
+    function startNewGame() {
+      Sound.unlock();
+      Sound.click();
       loadLevel(0, false);
       setState('playing');
     }
@@ -2961,6 +3001,11 @@
       const fromGameOver = gameState === 'game_over';
       Sound.unlock();
       Sound.click();
+      if (inTutorialMode) {
+        loadTutorial();
+        setState('playing');
+        return;
+      }
       if (fromGameOver) {
         showInterstitialAd('game_over');
       }
@@ -3229,7 +3274,7 @@
       e.stopPropagation();
       togglePause();
     });
-    document.getElementById('btn-play').addEventListener('click', () => startNewGame(false));
+    document.getElementById('btn-play').addEventListener('click', startNewGame);
     document.getElementById('btn-level-select').addEventListener('click', () => {
       Sound.unlock();
       Sound.click();
@@ -3240,17 +3285,21 @@
       Sound.click();
       setState('start');
     });
-    document.getElementById('btn-how-to-play').addEventListener('click', () => startNewGame(true));
+    document.getElementById('btn-how-to-play').addEventListener('click', startTutorial);
     document.getElementById('btn-resume').addEventListener('click', togglePause);
     document.getElementById('btn-pause-restart').addEventListener('click', retryLevel);
     document.getElementById('btn-next-level').addEventListener('click', nextLevel);
     document.getElementById('btn-retry').addEventListener('click', retryLevel);
-    document.getElementById('btn-play-again').addEventListener('click', () => startNewGame(false));
+    document.getElementById('btn-play-again').addEventListener('click', startNewGame);
     btnTutorialSkip.addEventListener('click', (e) => {
       e.stopPropagation();
       Sound.unlock();
       Sound.click();
       endTutorial(true);
+      if (inTutorialMode) {
+        loadLevel(0, false);
+        setState('playing');
+      }
     });
 
     // =========================================================================
@@ -3418,17 +3467,29 @@
       FX.pulsePadGlow();
       FX.shake(5, 0.18);
 
-      // Unlock next sector via Bridge storage
-      unlockLevel(currentLevelIdx + 2);
-
-      // Complete tutorial Step 3 and persist completion
-      if (tutorial.active || (currentLevelIdx === 0 && !isTutorialDone())) {
-        endTutorial(true);
-      }
-
       const pad = level.deliveryPad;
       const cx = pad.x + pad.w * 0.5;
       const cy = pad.y - 12;
+
+      // Standalone Tutorial completion: save flag & transition straight into Level 1
+      if (inTutorialMode) {
+        endTutorial(true);
+        FX.spawnPopup(cx, cy - 30, 'TUTORIAL COMPLETE!', '#00f59b', 28, 1.15);
+        FX.spawnPopup(cx, cy - 2, 'ENTERING SECTOR 1', '#00e5ff', 21, 1.15);
+        emitRing(cx, cy, '#00f59b', 110, 0.5);
+        emitParticles(cx, cy, 55, {
+          colors: ['#00f59b', '#00e5ff', '#ffb703', '#ffffff'],
+          speedMin: 110, speedMax: 380, sizeMin: 3, sizeMax: 7,
+          lifeMin: 0.6, lifeMax: 1.2, angle: -Math.PI * 0.5, spread: Math.PI * 0.9,
+          gravity: 240, shape: 'confetti'
+        });
+        endScreenDelay = 0.85;
+        pendingEndStats = { type: 'tutorial_complete' };
+        return;
+      }
+
+      // Unlock next sector via Bridge storage (only for real Sectors 1..12)
+      unlockLevel(currentLevelIdx + 2);
 
       const deliveryPts = 100;
       const timeBonus = levelTime <= level.parTime
@@ -3504,7 +3565,10 @@
         if (endScreenDelay <= 0) {
           const stats = pendingEndStats;
           pendingEndStats = null;
-          if (stats.type === 'game_over') {
+          if (stats.type === 'tutorial_complete') {
+            loadLevel(0, false);
+            setState('playing');
+          } else if (stats.type === 'game_over') {
             setState('game_over');
           } else if (stats.type === 'victory') {
             setState('victory');
