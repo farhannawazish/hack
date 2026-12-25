@@ -1016,6 +1016,103 @@
     body.mode-mobile .btn {
       min-height: 48px;
     }
+
+    /* Level Select Grid Modal */
+    .level-panel {
+      width: min(100%, 640px);
+    }
+
+    .level-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 9px;
+    }
+
+    @media (max-width: 560px) {
+      .level-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 7px;
+      }
+    }
+
+    .lvl-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-height: 62px;
+      padding: 8px 6px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(0, 229, 255, 0.55);
+      background: rgba(0, 229, 255, 0.08);
+      color: var(--text-main);
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .lvl-card:hover:not(:disabled) {
+      background: rgba(0, 229, 255, 0.22);
+      border-color: var(--accent-cyan);
+      transform: scale(1.04);
+    }
+
+    .lvl-card.cleared {
+      border-color: rgba(0, 245, 155, 0.72);
+      background: rgba(0, 245, 155, 0.1);
+    }
+
+    .lvl-card.final-stage {
+      border-color: rgba(255, 183, 3, 0.78);
+    }
+
+    .lvl-card:disabled {
+      cursor: not-allowed;
+      opacity: 0.44;
+      border-color: rgba(154, 179, 209, 0.3);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .lvl-num {
+      font-size: clamp(14px, 2vw, 18px);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: var(--accent-cyan);
+    }
+
+    .lvl-card.cleared .lvl-num {
+      color: var(--accent-emerald);
+    }
+
+    .lvl-card.final-stage:not(:disabled) .lvl-num {
+      color: var(--accent-amber);
+    }
+
+    .lvl-card:disabled .lvl-num {
+      color: var(--text-dim);
+    }
+
+    .lvl-name {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #cfe3fa;
+      line-height: 1.15;
+      text-align: center;
+    }
+
+    .btn.levels {
+      border-color: rgba(0, 245, 155, 0.65);
+      background: rgba(0, 245, 155, 0.12);
+      color: #9effd8;
+    }
+
+    .btn.levels:hover {
+      background: rgba(0, 245, 155, 0.25);
+    }
   </style>
   <!-- Local GSAP only (no CDN). Game safely guards all calls with if (window.gsap). -->
   <script src="./gsap.min.js"></script>
@@ -1028,7 +1125,7 @@
   <!-- Dedicated Fixed Top HUD Bar (pointer-events: none; buttons opt back in) -->
   <header id="top-bar">
     <div class="top-bar-left">
-      <div class="hud-pill"><span class="lbl">LVL</span><span id="hud-level">1/5</span> · <span id="hud-level-name">TUTORIAL</span></div>
+      <div class="hud-pill"><span class="lbl">LVL</span><span id="hud-level">1/12</span> · <span id="hud-level-name">TUTORIAL</span></div>
       <div class="hud-bars">
         <div class="bar-row">
           <span class="bar-label">CARGO</span>
@@ -1131,7 +1228,20 @@
       <div id="start-high-score" class="high-score-badge">BEST SCORE: 0</div>
       <div class="btn-row">
         <button id="btn-play" class="btn primary" type="button">PLAY</button>
+        <button id="btn-level-select" class="btn levels" type="button">LEVELS</button>
         <button id="btn-how-to-play" class="btn how-to" type="button" aria-label="How to Play Tutorial">? How to Play</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Select Screen -->
+  <div id="screen-level-select" class="overlay">
+    <div class="panel level-panel">
+      <div class="panel-title cyan" style="color: var(--accent-cyan);">SELECT SECTOR</div>
+      <div id="level-select-subtitle" class="tagline">1 / 12 Unlocked</div>
+      <div id="level-select-grid" class="level-grid"></div>
+      <div class="btn-row">
+        <button id="btn-level-select-back" class="btn secondary" type="button">BACK</button>
       </div>
     </div>
   </div>
@@ -1191,7 +1301,7 @@
       <div class="stat-grid">
         <div class="stat-card">
           <span class="stat-label">Level</span>
-          <span id="go-level" class="stat-value">1 / 5</span>
+          <span id="go-level" class="stat-value">1 / 12</span>
         </div>
         <div class="stat-card">
           <span class="stat-label">Score</span>
@@ -1208,7 +1318,7 @@
   <div id="screen-victory" class="overlay">
     <div class="panel emerald">
       <div class="panel-title emerald">MASTER COURIER!</div>
-      <div class="tagline">All 5 Deliveries Complete</div>
+      <div class="tagline">All 12 Deliveries Complete</div>
       <div class="stat-grid">
         <div class="stat-card">
           <span class="stat-label">Final Score</span>
@@ -1237,7 +1347,9 @@
     let viewW = BASE_DESIGN_W;
     let viewH = BASE_DESIGN_H;
     const HIGH_SCORE_KEY = 'recoil_courier_high_score';
+    const UNLOCKED_LEVEL_KEY = 'recoil_courier_unlocked_level';
     const TUTORIAL_DONE_KEY = 'recoil_courier_tutorial_done';
+    const MUTED_KEY = 'recoil_courier_muted';
 
     // Core Physics Constants (dt-independent across 60/120/144/165Hz)
     const GRAVITY = 210;
@@ -1299,11 +1411,15 @@
 
     const screens = {
       start: document.getElementById('screen-start'),
+      level_select: document.getElementById('screen-level-select'),
       pause: document.getElementById('screen-pause'),
       level_win: document.getElementById('screen-level-win'),
       game_over: document.getElementById('screen-game-over'),
       victory: document.getElementById('screen-victory')
     };
+
+    const levelSelectGrid = document.getElementById('level-select-grid');
+    const levelSelectSubtitle = document.getElementById('level-select-subtitle');
 
     const startHighScore = document.getElementById('start-high-score');
     const winSubtitle = document.getElementById('win-subtitle');
@@ -1327,9 +1443,7 @@
         const deviceType = sdk && sdk.user && sdk.user.systemInfo && sdk.user.systemInfo.device && sdk.user.systemInfo.device.type;
         if (deviceType === 'mobile' || deviceType === 'tablet') return 'mobile';
         if (deviceType === 'desktop') return 'desktop';
-      } catch {
-        // Fallback cleanly to media query heuristic
-      }
+      } catch {}
       // 2. Coarse pointer + narrow viewport (keeps touchscreen laptops in desktop mode!)
       const isCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
       const narrow = Math.min(window.innerWidth, window.innerHeight) < 900;
@@ -1368,7 +1482,7 @@
     }
 
     // =========================================================================
-    // STORAGE (safe for restricted iframes)
+    // STORAGE (standard localStorage, safely wrapped in try/catch)
     // =========================================================================
     function getHighScore() {
       try {
@@ -1380,10 +1494,27 @@
     }
 
     function setHighScore(score) {
+      const next = Math.max(getHighScore(), Math.max(0, Math.round(score)));
       try {
-        localStorage.setItem(HIGH_SCORE_KEY, String(Math.max(0, Math.round(score))));
+        localStorage.setItem(HIGH_SCORE_KEY, String(next));
+      } catch {}
+    }
+
+    function getUnlockedLevel() {
+      try {
+        const val = parseInt(localStorage.getItem(UNLOCKED_LEVEL_KEY), 10);
+        return Number.isFinite(val) && val >= 1 ? Math.min(LEVELS.length, val) : 1;
       } catch {
-        // Ignore storage errors inside restricted environments
+        return 1;
+      }
+    }
+
+    function unlockLevel(lvlNum) {
+      const capped = clamp(Math.round(lvlNum), 1, LEVELS.length);
+      if (capped > getUnlockedLevel()) {
+        try {
+          localStorage.setItem(UNLOCKED_LEVEL_KEY, String(capped));
+        } catch {}
       }
     }
 
@@ -1398,9 +1529,21 @@
     function markTutorialDone() {
       try {
         localStorage.setItem(TUTORIAL_DONE_KEY, '1');
+      } catch {}
+    }
+
+    function loadMutedPref() {
+      try {
+        return localStorage.getItem(MUTED_KEY) === '1';
       } catch {
-        // Ignore storage errors inside restricted environments
+        return false;
       }
+    }
+
+    function saveMutedPref(isMuted) {
+      try {
+        localStorage.setItem(MUTED_KEY, isMuted ? '1' : '0');
+      } catch {}
     }
 
     // =========================================================================
@@ -1408,9 +1551,19 @@
     // =========================================================================
     const Sound = (() => {
       let ac = null;
-      let muted = false;
+      let userMuted = loadMutedPref();
       let noiseBuffer = null;
       let lastChargeBeep = 0;
+
+      function isEffectivelyMuted() {
+        return userMuted;
+      }
+
+      function syncMuteButton() {
+        const eff = isEffectivelyMuted();
+        btnMute.textContent = eff ? '🔇 OFF' : '🔊 SFX';
+        btnMute.classList.toggle('muted', eff);
+      }
 
       function ensureContext() {
         if (!ac) {
@@ -1426,8 +1579,9 @@
       }
 
       function unlock() {
+        if (isEffectivelyMuted() || document.hidden) return;
         const ctxA = ensureContext();
-        if (ctxA && ctxA.state === 'suspended' && !document.hidden) {
+        if (ctxA && ctxA.state === 'suspended') {
           ctxA.resume().catch(() => {});
         }
       }
@@ -1439,20 +1593,25 @@
       }
 
       function toggleMute() {
-        muted = !muted;
-        btnMute.textContent = muted ? '🔇 OFF' : '🔊 SFX';
-        btnMute.classList.toggle('muted', muted);
-        if (!muted) {
+        userMuted = !userMuted;
+        saveMutedPref(userMuted);
+        syncMuteButton();
+        if (isEffectivelyMuted()) {
+          suspend();
+        } else {
           unlock();
           click();
         }
-        return muted;
+        return isEffectivelyMuted();
       }
 
-      function isMuted() { return muted; }
+      function isMuted() { return isEffectivelyMuted(); }
+
+      // Reflect persisted mute preference immediately
+      syncMuteButton();
 
       function click() {
-        if (muted || !ac || ac.state !== 'running') return;
+        if (isEffectivelyMuted() || !ac || ac.state !== 'running') return;
         const t = ac.currentTime;
         const osc = ac.createOscillator();
         const gain = ac.createGain();
@@ -1468,7 +1627,7 @@
       }
 
       function shoot() {
-        if (muted || !ac || ac.state !== 'running') return;
+        if (isEffectivelyMuted() || !ac || ac.state !== 'running') return;
         const t = ac.currentTime;
         const osc = ac.createOscillator();
         const oGain = ac.createGain();
@@ -1502,7 +1661,7 @@
       }
 
       function bump(intensity = 0.5) {
-        if (muted || !ac || ac.state !== 'running') return;
+        if (isEffectivelyMuted() || !ac || ac.state !== 'running') return;
         const t = ac.currentTime;
         const vol = Math.min(0.22, Math.max(0.04, intensity * 0.22));
         const osc = ac.createOscillator();
@@ -1519,7 +1678,7 @@
       }
 
       function zap() {
-        if (muted || !ac || ac.state !== 'running') return;
+        if (isEffectivelyMuted() || !ac || ac.state !== 'running') return;
         const t = ac.currentTime;
         const osc = ac.createOscillator();
         const osc2 = ac.createOscillator();
@@ -1542,7 +1701,7 @@
       }
 
       function pickup() {
-        if (muted || !ac || ac.state !== 'running') return;
+        if (isEffectivelyMuted() || !ac || ac.state !== 'running') return;
         const t = ac.currentTime;
         [523.25, 783.99].forEach((freq, i) => {
           const osc = ac.createOscillator();
@@ -1560,7 +1719,7 @@
       }
 
       function chargeTick(nowSec) {
-        if (muted || !ac || ac.state !== 'running') return;
+        if (isEffectivelyMuted() || !ac || ac.state !== 'running') return;
         if (nowSec - lastChargeBeep < 0.22) return;
         lastChargeBeep = nowSec;
         const t = ac.currentTime;
@@ -1578,7 +1737,7 @@
       }
 
       function deliver() {
-        if (muted || !ac || ac.state !== 'running') return;
+        if (isEffectivelyMuted() || !ac || ac.state !== 'running') return;
         const t = ac.currentTime;
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((freq, idx) => {
@@ -1597,7 +1756,7 @@
       }
 
       function shatter() {
-        if (muted || !ac || ac.state !== 'running') return;
+        if (isEffectivelyMuted() || !ac || ac.state !== 'running') return;
         const t = ac.currentTime;
         if (noiseBuffer) {
           const src = ac.createBufferSource();
@@ -1630,7 +1789,7 @@
         });
       }
 
-      return { unlock, suspend, toggleMute, isMuted, click, shoot, bump, zap, pickup, chargeTick, deliver, shatter };
+      return { unlock, suspend, toggleMute, isMuted, syncMuteButton, click, shoot, bump, zap, pickup, chargeTick, deliver, shatter };
     })();
 
     // =========================================================================
@@ -1836,18 +1995,15 @@
     };
 
     // =========================================================================
-    // LEVEL DEFINITIONS (5 Escalating Levels — Verified Clearances)
+    // LEVEL DEFINITIONS (12 Escalating Levels — Verified Clearances)
     // =========================================================================
     const LEVELS = [
-      // LEVEL 1: TUTORIAL
+      // LEVEL 1: TUTORIAL (Holographic 3-step tactical protocol)
       {
         name: 'TUTORIAL',
-        worldW: 1280,
-        worldH: 720,
-        parTime: 18,
+        worldW: 1280, worldH: 720, parTime: 20,
         startPad: { x: 110, y: 570, w: 150, h: 20 },
-        droneSpawn: { x: 185, y: 445 },
-        cargoSpawn: { x: 185, y: 540 },
+        droneSpawn: { x: 185, y: 445 }, cargoSpawn: { x: 185, y: 540 },
         deliveryPad: { x: 1020, y: 570, w: 160, h: 20 },
         walls: [
           { x: 0, y: 0, w: 1280, h: 36 },
@@ -1858,179 +2014,470 @@
           { x: 36, y: 590, w: 280, h: 94 },
           { x: 964, y: 590, w: 280, h: 94 }
         ],
-        energyNodes: [
-          { x: 640, y: 230 }
+        energyNodes: [{ x: 640, y: 230 }],
+        lasers: [], movers: [], gravityWells: [], windZones: []
+      },
+
+      // LEVEL 2: TWIN ARCHES (Foundation — narrower pad + higher dividers + fragile landing)
+      {
+        name: 'TWIN ARCHES',
+        worldW: 1560, worldH: 780, parTime: 26,
+        safeImpactSpeed: 122, verticalDmgMult: 1.45,
+        startPad: { x: 85, y: 640, w: 140, h: 20 },
+        droneSpawn: { x: 155, y: 515 }, cargoSpawn: { x: 155, y: 610 },
+        deliveryPad: { x: 1330, y: 640, w: 118, h: 20 },
+        walls: [
+          { x: 0, y: 0, w: 1560, h: 36 },
+          { x: 0, y: 744, w: 1560, h: 36 },
+          { x: 0, y: 36, w: 36, h: 708 },
+          { x: 1524, y: 36, w: 36, h: 708 },
+          { x: 36, y: 660, w: 250, h: 84 },
+          { x: 1270, y: 660, w: 254, h: 84 },
+          // Two higher divider walls forcing controlled hop-and-drop arcs
+          { x: 470, y: 310, w: 96, h: 434 },
+          { x: 740, y: 36, w: 96, h: 260 },
+          { x: 1000, y: 300, w: 96, h: 444 }
         ],
-        lasers: [],
+        energyNodes: [
+          { x: 518, y: 185 },
+          { x: 788, y: 475 },
+          { x: 1048, y: 180 }
+        ],
+        lasers: [], movers: [], gravityWells: [], windZones: []
+      },
+
+      // LEVEL 3: HIGH RIDGE (Foundation — steep ridge climb & delicate descent)
+      {
+        name: 'HIGH RIDGE',
+        worldW: 1680, worldH: 860, parTime: 30,
+        safeImpactSpeed: 112, verticalDmgMult: 1.65,
+        startPad: { x: 85, y: 720, w: 140, h: 20 },
+        droneSpawn: { x: 155, y: 595 }, cargoSpawn: { x: 155, y: 690 },
+        deliveryPad: { x: 1465, y: 450, w: 108, h: 20 },
+        walls: [
+          { x: 0, y: 0, w: 1680, h: 36 },
+          { x: 0, y: 824, w: 1680, h: 36 },
+          { x: 0, y: 36, w: 36, h: 788 },
+          { x: 1644, y: 36, w: 36, h: 788 },
+          { x: 36, y: 740, w: 250, h: 84 },
+          // Massive central skyscraper ridge (top gap = 214px)
+          { x: 640, y: 250, w: 180, h: 574 },
+          // Side ledges tightening approach
+          { x: 36, y: 450, w: 150, h: 44 },
+          { x: 390, y: 340, w: 96, h: 44 },
+          { x: 1050, y: 560, w: 120, h: 264 },
+          // Elevated landing platform
+          { x: 1410, y: 470, w: 234, h: 354 }
+        ],
+        energyNodes: [
+          { x: 330, y: 210 },
+          { x: 730, y: 145 },
+          { x: 1200, y: 290 }
+        ],
+        lasers: [], movers: [], gravityWells: [], windZones: []
+      },
+
+      // LEVEL 4: PULSE GATE (Moving Hazards — first lasers & moving platform)
+      {
+        name: 'PULSE GATE',
+        worldW: 1960, worldH: 780, parTime: 32,
+        safeImpactSpeed: 118, verticalDmgMult: 1.5,
+        startPad: { x: 80, y: 610, w: 145, h: 20 },
+        droneSpawn: { x: 152, y: 485 }, cargoSpawn: { x: 152, y: 580 },
+        deliveryPad: { x: 1730, y: 610, w: 114, h: 20 },
+        walls: [
+          { x: 0, y: 0, w: 1960, h: 36 },
+          { x: 0, y: 744, w: 1960, h: 36 },
+          { x: 0, y: 36, w: 36, h: 708 },
+          { x: 1924, y: 36, w: 36, h: 708 },
+          { x: 36, y: 630, w: 240, h: 114 },
+          { x: 1680, y: 630, w: 244, h: 114 },
+          // Tighter ceiling baffles
+          { x: 480, y: 36, w: 80, h: 170 },
+          { x: 930, y: 490, w: 80, h: 254 },
+          { x: 1380, y: 36, w: 80, h: 190 }
+        ],
+        energyNodes: [
+          { x: 700, y: 560 },
+          { x: 1180, y: 240 },
+          { x: 1560, y: 540 }
+        ],
+        lasers: [
+          { x1: 520, y1: 206, x2: 520, y2: 744, period: 3.1, onDuration: 1.4, phase: 0.0 },
+          { x1: 970, y1: 36, x2: 970, y2: 490, period: 3.0, onDuration: 1.4, phase: 1.4 },
+          { x1: 1420, y1: 226, x2: 1420, y2: 744, period: 2.9, onDuration: 1.35, phase: 0.5 }
+        ],
+        movers: [
+          { x: 1190, y: 520, w: 110, h: 34, axis: 'x', range: 110, speed: 1.55, phase: 0 }
+        ],
+        gravityWells: [], windZones: []
+      },
+
+      // LEVEL 5: PISTON SHAFT (Moving Hazards — shafts + vertical/horizontal pistons)
+      {
+        name: 'PISTON SHAFT',
+        worldW: 2080, worldH: 900, parTime: 36,
+        safeImpactSpeed: 112, verticalDmgMult: 1.55,
+        startPad: { x: 80, y: 760, w: 145, h: 20 },
+        droneSpawn: { x: 152, y: 635 }, cargoSpawn: { x: 152, y: 730 },
+        deliveryPad: { x: 1840, y: 760, w: 110, h: 20 },
+        walls: [
+          { x: 0, y: 0, w: 2080, h: 36 },
+          { x: 0, y: 864, w: 2080, h: 36 },
+          { x: 0, y: 36, w: 36, h: 828 },
+          { x: 2044, y: 36, w: 36, h: 828 },
+          { x: 36, y: 780, w: 240, h: 84 },
+          { x: 1790, y: 780, w: 254, h: 84 },
+          { x: 370, y: 270, w: 90, h: 594 },
+          { x: 460, y: 560, w: 1020, h: 304 },
+          { x: 790, y: 36, w: 90, h: 210 },
+          { x: 1140, y: 36, w: 90, h: 210 },
+          { x: 1480, y: 270, w: 90, h: 594 }
+        ],
+        energyNodes: [
+          { x: 210, y: 180 },
+          { x: 1010, y: 420 },
+          { x: 1800, y: 190 }
+        ],
+        lasers: [
+          { x1: 835, y1: 246, x2: 835, y2: 560, period: 3.0, onDuration: 1.35, phase: 0.0 },
+          { x1: 1185, y1: 246, x2: 1185, y2: 560, period: 2.85, onDuration: 1.35, phase: 1.4 }
+        ],
+        movers: [
+          { x: 1740, y: 520, w: 115, h: 36, axis: 'x', range: 145, speed: 1.65, phase: 0.2 },
+          { x: 990, y: 265, w: 46, h: 105, axis: 'y', range: 85, speed: 1.6, phase: 1.1 }
+        ],
+        gravityWells: [], windZones: []
+      },
+
+      // LEVEL 6: LASER CORRIDOR (Moving Hazards — low ceiling timed lasers + crushers)
+      {
+        name: 'LASER CORRIDOR',
+        worldW: 2360, worldH: 740, parTime: 38,
+        safeImpactSpeed: 110, verticalDmgMult: 1.6,
+        startPad: { x: 80, y: 575, w: 140, h: 20 },
+        droneSpawn: { x: 150, y: 450 }, cargoSpawn: { x: 150, y: 545 },
+        deliveryPad: { x: 2140, y: 575, w: 104, h: 20 },
+        walls: [
+          { x: 0, y: 0, w: 2360, h: 36 },
+          { x: 0, y: 704, w: 2360, h: 36 },
+          { x: 0, y: 36, w: 36, h: 668 },
+          { x: 2324, y: 36, w: 36, h: 668 },
+          { x: 36, y: 595, w: 235, h: 109 },
+          { x: 2080, y: 595, w: 244, h: 109 },
+          // Low-ceiling corridor top blocks
+          { x: 360, y: 36, w: 1620, h: 110 },
+          // Bottom ribs framing rhythmic laser bays
+          { x: 460, y: 500, w: 72, h: 204 },
+          { x: 910, y: 500, w: 72, h: 204 },
+          { x: 1360, y: 500, w: 72, h: 204 },
+          { x: 1810, y: 500, w: 72, h: 204 }
+        ],
+        energyNodes: [
+          { x: 700, y: 585 },
+          { x: 1160, y: 270 },
+          { x: 1620, y: 585 }
+        ],
+        lasers: [
+          { x1: 496, y1: 146, x2: 496, y2: 500, period: 2.9, onDuration: 1.35, phase: 0.0 },
+          { x1: 946, y1: 146, x2: 946, y2: 500, period: 2.75, onDuration: 1.3, phase: 1.1 },
+          { x1: 1396, y1: 146, x2: 1396, y2: 500, period: 2.85, onDuration: 1.35, phase: 2.0 },
+          { x1: 1846, y1: 146, x2: 1846, y2: 500, period: 2.7, onDuration: 1.3, phase: 0.6 }
+        ],
+        movers: [
+          { x: 690, y: 280, w: 46, h: 110, axis: 'y', range: 110, speed: 1.75, phase: 0.3 },
+          { x: 1600, y: 280, w: 46, h: 110, axis: 'y', range: 110, speed: 1.85, phase: 1.9 }
+        ],
+        gravityWells: [], windZones: []
+      },
+
+      // LEVEL 7: CROSSWIND BAY (Physics & Environment — wind + updraft + energy pressure)
+      {
+        name: 'CROSSWIND BAY',
+        worldW: 2280, worldH: 880, parTime: 40,
+        safeImpactSpeed: 108, verticalDmgMult: 1.6,
+        energyCost: 4.3, energyNodeRate: 28, trickleRate: 2.4,
+        startPad: { x: 80, y: 740, w: 140, h: 20 },
+        droneSpawn: { x: 150, y: 615 }, cargoSpawn: { x: 150, y: 710 },
+        deliveryPad: { x: 2060, y: 700, w: 104, h: 20 },
+        walls: [
+          { x: 0, y: 0, w: 2280, h: 36 },
+          { x: 0, y: 844, w: 2280, h: 36 },
+          { x: 0, y: 36, w: 36, h: 808 },
+          { x: 2244, y: 36, w: 36, h: 808 },
+          { x: 36, y: 760, w: 240, h: 84 },
+          { x: 2010, y: 720, w: 234, h: 124 },
+          { x: 520, y: 370, w: 100, h: 474 },
+          { x: 1120, y: 36, w: 100, h: 330 },
+          { x: 1640, y: 400, w: 100, h: 444 }
+        ],
+        energyNodes: [
+          { x: 570, y: 200 },
+          { x: 1170, y: 560 },
+          { x: 1690, y: 210 }
+        ],
+        lasers: [
+          { x1: 1170, y1: 366, x2: 1170, y2: 844, period: 3.1, onDuration: 1.35, phase: 0.4 }
+        ],
         movers: [],
-        gravityWells: []
-      },
-
-      // LEVEL 2: SHAFT BOUNCE
-      {
-        name: 'SHAFT BOUNCE',
-        worldW: 1820,
-        worldH: 920,
-        parTime: 28,
-        startPad: { x: 90, y: 780, w: 160, h: 20 },
-        droneSpawn: { x: 170, y: 655 },
-        cargoSpawn: { x: 170, y: 750 },
-        deliveryPad: { x: 1550, y: 780, w: 170, h: 20 },
-        walls: [
-          { x: 0, y: 0, w: 1820, h: 36 },
-          { x: 0, y: 884, w: 1820, h: 36 },
-          { x: 0, y: 36, w: 36, h: 848 },
-          { x: 1784, y: 36, w: 36, h: 848 },
-          { x: 380, y: 260, w: 90, h: 624 },
-          { x: 760, y: 36, w: 110, h: 250 },
-          { x: 1290, y: 260, w: 90, h: 624 },
-          { x: 36, y: 510, w: 110, h: 42 },
-          { x: 260, y: 340, w: 120, h: 42 },
-          { x: 470, y: 640, w: 820, h: 244 },
-          { x: 36, y: 800, w: 280, h: 84 },
-          { x: 1470, y: 800, w: 314, h: 84 }
-        ],
-        energyNodes: [
-          { x: 220, y: 200 },
-          { x: 815, y: 470 },
-          { x: 1560, y: 210 }
-        ],
-        lasers: [],
-        movers: [
-          { x: 1522, y: 510, w: 120, h: 36, axis: 'x', range: 118, speed: 1.55, phase: 0 },
-          { x: 1030, y: 310, w: 46, h: 120, axis: 'y', range: 110, speed: 1.4, phase: 1.2 }
-        ],
-        gravityWells: []
-      },
-
-      // LEVEL 3: LASER ALLEY
-      {
-        name: 'LASER ALLEY',
-        worldW: 2240,
-        worldH: 760,
-        parTime: 32,
-        startPad: { x: 80, y: 580, w: 160, h: 20 },
-        droneSpawn: { x: 160, y: 455 },
-        cargoSpawn: { x: 160, y: 550 },
-        deliveryPad: { x: 1990, y: 580, w: 160, h: 20 },
-        walls: [
-          { x: 0, y: 0, w: 2240, h: 36 },
-          { x: 0, y: 724, w: 2240, h: 36 },
-          { x: 0, y: 36, w: 36, h: 688 },
-          { x: 2204, y: 36, w: 36, h: 688 },
-          { x: 36, y: 600, w: 250, h: 124 },
-          { x: 1940, y: 600, w: 264, h: 124 },
-          { x: 460, y: 36, w: 70, h: 170 },
-          { x: 860, y: 520, w: 70, h: 204 },
-          { x: 1260, y: 36, w: 70, h: 170 },
-          { x: 1660, y: 520, w: 70, h: 204 },
-          { x: 1050, y: 36, w: 80, h: 120 }
-        ],
-        energyNodes: [
-          { x: 690, y: 590 },
-          { x: 1090, y: 260 },
-          { x: 1490, y: 590 }
-        ],
-        lasers: [
-          { x1: 495, y1: 206, x2: 495, y2: 724, period: 3.1, onDuration: 1.5, phase: 0.0 },
-          { x1: 895, y1: 36, x2: 895, y2: 520, period: 3.0, onDuration: 1.45, phase: 1.3 },
-          { x1: 1295, y1: 206, x2: 1295, y2: 724, period: 2.9, onDuration: 1.45, phase: 0.5 },
-          { x1: 1695, y1: 36, x2: 1695, y2: 520, period: 2.8, onDuration: 1.4, phase: 1.9 }
-        ],
-        movers: [
-          { x: 675, y: 250, w: 46, h: 130, axis: 'y', range: 130, speed: 1.65, phase: 0.4 },
-          { x: 1475, y: 250, w: 46, h: 130, axis: 'y', range: 130, speed: 1.75, phase: 2.1 }
-        ],
-        gravityWells: []
-      },
-
-      // LEVEL 4: GRAVITY WELL
-      {
-        name: 'GRAVITY WELL',
-        worldW: 2300,
-        worldH: 920,
-        parTime: 36,
-        startPad: { x: 80, y: 710, w: 160, h: 20 },
-        droneSpawn: { x: 160, y: 585 },
-        cargoSpawn: { x: 160, y: 680 },
-        deliveryPad: { x: 2040, y: 310, w: 170, h: 20 },
-        walls: [
-          { x: 0, y: 0, w: 2300, h: 36 },
-          { x: 0, y: 884, w: 2300, h: 36 },
-          { x: 0, y: 36, w: 36, h: 848 },
-          { x: 2264, y: 36, w: 36, h: 848 },
-          { x: 36, y: 730, w: 260, h: 154 },
-          { x: 1980, y: 330, w: 284, h: 554 },
-          { x: 420, y: 36, w: 70, h: 290 },
-          { x: 1080, y: 540, w: 84, h: 344 },
-          { x: 1080, y: 36, w: 84, h: 220 },
-          { x: 1740, y: 590, w: 80, h: 294 }
-        ],
-        energyNodes: [
-          { x: 460, y: 680 },
-          { x: 960, y: 400 },
-          { x: 1560, y: 210 },
-          { x: 1860, y: 470 }
-        ],
-        lasers: [
-          { x1: 1122, y1: 256, x2: 1122, y2: 540, period: 3.1, onDuration: 1.4, phase: 0.4 },
-          { x1: 1780, y1: 36, x2: 1780, y2: 590, period: 3.2, onDuration: 1.35, phase: 1.6 }
-        ],
-        movers: [
-          { x: 1410, y: 650, w: 130, h: 38, axis: 'x', range: 170, speed: 1.7, phase: 0 }
-        ],
-        gravityWells: [
-          { x: 740, y: 470, radius: 290, strength: 390 },
-          { x: 1480, y: 440, radius: 310, strength: 440 }
+        gravityWells: [],
+        windZones: [
+          // Strong updraft helping lift over first wall
+          { x: 290, y: 220, w: 210, h: 580, fx: 0, fy: -290, label: 'UPDRAFT' },
+          // Headwind blowing left across upper gap
+          { x: 700, y: 90, w: 390, h: 300, fx: -185, fy: 0, label: 'CROSSWIND' },
+          // Tailwind pushing gently right toward final drop
+          { x: 1280, y: 120, w: 330, h: 340, fx: 165, fy: 45, label: 'JETSTREAM' }
         ]
       },
 
-      // LEVEL 5: MASTER DELIVERY
+      // LEVEL 8: UPDRAFT CHIMNEY (Physics & Environment — vertical shafts + wind currents)
       {
-        name: 'MASTER DELIVERY',
-        worldW: 2740,
-        worldH: 1020,
-        parTime: 46,
-        startPad: { x: 80, y: 850, w: 160, h: 20 },
-        droneSpawn: { x: 160, y: 725 },
-        cargoSpawn: { x: 160, y: 820 },
-        deliveryPad: { x: 2470, y: 240, w: 170, h: 20 },
+        name: 'UPDRAFT CHIMNEY',
+        worldW: 2160, worldH: 1020, parTime: 42,
+        safeImpactSpeed: 104, verticalDmgMult: 1.65,
+        energyCost: 4.4, energyNodeRate: 26, trickleRate: 2.2,
+        startPad: { x: 80, y: 880, w: 140, h: 20 },
+        droneSpawn: { x: 150, y: 755 }, cargoSpawn: { x: 150, y: 850 },
+        deliveryPad: { x: 1940, y: 880, w: 100, h: 20 },
         walls: [
-          { x: 0, y: 0, w: 2740, h: 36 },
-          { x: 0, y: 984, w: 2740, h: 36 },
+          { x: 0, y: 0, w: 2160, h: 36 },
+          { x: 0, y: 984, w: 2160, h: 36 },
           { x: 0, y: 36, w: 36, h: 948 },
-          { x: 2704, y: 36, w: 36, h: 948 },
-          { x: 36, y: 870, w: 260, h: 114 },
-          { x: 370, y: 290, w: 84, h: 694 },
-          { x: 454, y: 470, w: 720, h: 72 },
-          { x: 454, y: 36, w: 200, h: 120 },
-          { x: 1174, y: 470, w: 80, h: 514 },
-          { x: 1490, y: 36, w: 80, h: 330 },
-          { x: 2150, y: 630, w: 80, h: 354 },
-          { x: 2150, y: 36, w: 80, h: 210 },
-          { x: 2410, y: 260, w: 294, h: 724 }
+          { x: 2124, y: 36, w: 36, h: 948 },
+          { x: 36, y: 900, w: 235, h: 84 },
+          { x: 1890, y: 900, w: 234, h: 84 },
+          // Left tall narrow vertical chimney
+          { x: 330, y: 240, w: 120, h: 744 },
+          // Mid hanging spire forcing low dive
+          { x: 960, y: 36, w: 130, h: 520 },
+          // Right tall narrow descent shaft
+          { x: 1650, y: 240, w: 120, h: 744 },
+          // Floor divider under mid chamber
+          { x: 450, y: 820, w: 1200, h: 164 }
         ],
         energyNodes: [
-          { x: 210, y: 240 },
-          { x: 840, y: 310 },
-          { x: 1360, y: 820 },
-          { x: 1850, y: 220 },
-          { x: 1860, y: 820 },
-          { x: 2290, y: 470 }
+          { x: 185, y: 180 },
+          { x: 700, y: 690 },
+          { x: 1380, y: 690 },
+          { x: 1950, y: 200 }
         ],
         lasers: [
-          { x1: 680, y1: 156, x2: 680, y2: 470, period: 2.9, onDuration: 1.4, phase: 0.0 },
-          { x1: 990, y1: 36, x2: 990, y2: 470, period: 2.75, onDuration: 1.35, phase: 1.2 },
-          { x1: 1530, y1: 366, x2: 1530, y2: 984, period: 3.1, onDuration: 1.35, phase: 0.6 },
-          { x1: 2190, y1: 246, x2: 2190, y2: 630, period: 2.8, onDuration: 1.35, phase: 1.7 }
+          { x1: 1025, y1: 556, x2: 1025, y2: 820, period: 2.9, onDuration: 1.3, phase: 0.2 },
+          { x1: 1770, y1: 500, x2: 2124, y2: 500, period: 3.1, onDuration: 1.25, phase: 1.5 }
+        ],
+        movers: [],
+        gravityWells: [],
+        windZones: [
+          // Strong updraft inside left chimney
+          { x: 52, y: 280, w: 262, h: 560, fx: 0, fy: -310, label: 'UPDRAFT' },
+          // Sideways gale pushing toward middle dive
+          { x: 500, y: 100, w: 420, h: 250, fx: 160, fy: 110, label: 'DOWNDRAFT' },
+          // Updraft helping brake descent in right shaft
+          { x: 1790, y: 540, w: 310, h: 310, fx: 0, fy: -155, label: 'BRAKE AIR' }
+        ]
+      },
+
+      // LEVEL 9: SINGULARITY LOOP (Physics & Environment — gravity wells + wind shear)
+      {
+        name: 'SINGULARITY LOOP',
+        worldW: 2420, worldH: 940, parTime: 45,
+        safeImpactSpeed: 104, verticalDmgMult: 1.7,
+        energyCost: 4.6, energyNodeRate: 24, trickleRate: 2.0,
+        startPad: { x: 80, y: 760, w: 140, h: 20 },
+        droneSpawn: { x: 150, y: 635 }, cargoSpawn: { x: 150, y: 730 },
+        deliveryPad: { x: 2210, y: 310, w: 100, h: 20 },
+        walls: [
+          { x: 0, y: 0, w: 2420, h: 36 },
+          { x: 0, y: 904, w: 2420, h: 36 },
+          { x: 0, y: 36, w: 36, h: 868 },
+          { x: 2384, y: 36, w: 36, h: 868 },
+          { x: 36, y: 780, w: 235, h: 124 },
+          { x: 2150, y: 330, w: 234, h: 574 },
+          { x: 460, y: 36, w: 80, h: 260 },
+          { x: 1150, y: 560, w: 90, h: 344 },
+          { x: 1150, y: 36, w: 90, h: 220 },
+          { x: 1850, y: 600, w: 85, h: 304 }
+        ],
+        energyNodes: [
+          { x: 460, y: 690 },
+          { x: 1010, y: 410 },
+          { x: 1620, y: 200 },
+          { x: 1990, y: 490 }
+        ],
+        lasers: [
+          { x1: 1195, y1: 256, x2: 1195, y2: 560, period: 2.95, onDuration: 1.35, phase: 0.4 },
+          { x1: 1892, y1: 36, x2: 1892, y2: 600, period: 3.0, onDuration: 1.3, phase: 1.7 }
         ],
         movers: [
-          { x: 1355, y: 540, w: 120, h: 36, axis: 'x', range: 76, speed: 1.85, phase: 0 },
-          { x: 1295, y: 330, w: 46, h: 110, axis: 'y', range: 120, speed: 1.7, phase: 1.3 },
-          { x: 1825, y: 690, w: 120, h: 36, axis: 'x', range: 170, speed: 1.9, phase: 0.8 }
+          { x: 1490, y: 690, w: 125, h: 36, axis: 'x', range: 155, speed: 1.75, phase: 0 }
         ],
         gravityWells: [
-          { x: 1860, y: 510, radius: 330, strength: 480 }
+          { x: 800, y: 480, radius: 295, strength: 420 },
+          { x: 1560, y: 440, radius: 315, strength: 460 }
+        ],
+        windZones: [
+          { x: 560, y: 710, w: 540, h: 160, fx: -150, fy: -120, label: 'SHEAR' },
+          { x: 1940, y: 120, w: 200, h: 360, fx: 0, fy: -195, label: 'UPDRAFT' }
+        ]
+      },
+
+      // LEVEL 10: TEMPEST RUN (Mastery Gauntlet — wind launch + lasers + moving bay + mini-pad)
+      {
+        name: 'TEMPEST RUN',
+        worldW: 2740, worldH: 980, parTime: 50,
+        safeImpactSpeed: 100, verticalDmgMult: 1.75,
+        energyCost: 4.7, energyNodeRate: 24, trickleRate: 1.8,
+        startPad: { x: 80, y: 820, w: 140, h: 20 },
+        droneSpawn: { x: 150, y: 695 }, cargoSpawn: { x: 150, y: 790 },
+        deliveryPad: { x: 2530, y: 290, w: 96, h: 20 },
+        walls: [
+          { x: 0, y: 0, w: 2740, h: 36 },
+          { x: 0, y: 944, w: 2740, h: 36 },
+          { x: 0, y: 36, w: 36, h: 908 },
+          { x: 2704, y: 36, w: 36, h: 908 },
+          { x: 36, y: 840, w: 240, h: 104 },
+          { x: 380, y: 310, w: 90, h: 634 },
+          { x: 470, y: 500, w: 740, h: 80 },
+          { x: 1210, y: 500, w: 85, h: 444 },
+          { x: 1560, y: 36, w: 85, h: 330 },
+          { x: 2140, y: 590, w: 85, h: 354 },
+          { x: 2475, y: 310, w: 229, h: 634 }
+        ],
+        energyNodes: [
+          { x: 210, y: 210 },
+          { x: 850, y: 270 },
+          { x: 1420, y: 780 },
+          { x: 1900, y: 220 },
+          { x: 2330, y: 490 }
+        ],
+        lasers: [
+          { x1: 690, y1: 36, x2: 690, y2: 500, period: 2.7, onDuration: 1.3, phase: 0.0 },
+          { x1: 1020, y1: 36, x2: 1020, y2: 500, period: 2.65, onDuration: 1.25, phase: 1.15 },
+          { x1: 1602, y1: 366, x2: 1602, y2: 944, period: 2.9, onDuration: 1.3, phase: 0.5 },
+          { x1: 2182, y1: 36, x2: 2182, y2: 590, period: 2.8, onDuration: 1.3, phase: 1.8 }
+        ],
+        movers: [
+          { x: 1380, y: 560, w: 120, h: 34, axis: 'x', range: 70, speed: 1.9, phase: 0.2 },
+          { x: 1860, y: 690, w: 120, h: 36, axis: 'x', range: 135, speed: 1.95, phase: 1.0 }
+        ],
+        gravityWells: [],
+        windZones: [
+          { x: 60, y: 310, w: 295, h: 460, fx: 0, fy: -295, label: 'UPDRAFT' },
+          { x: 520, y: 90, w: 630, h: 350, fx: -175, fy: 0, label: 'HEADWIND' },
+          { x: 1700, y: 120, w: 390, h: 320, fx: 195, fy: 55, label: 'JETSTREAM' }
+        ]
+      },
+
+      // LEVEL 11: ORBITAL GAUNTLET (Mastery Gauntlet — gravity + winds + 5 lasers + 3 movers)
+      {
+        name: 'ORBITAL GAUNTLET',
+        worldW: 2920, worldH: 1040, parTime: 56,
+        safeImpactSpeed: 98, verticalDmgMult: 1.85,
+        energyCost: 4.8, energyNodeRate: 22, trickleRate: 1.6,
+        startPad: { x: 80, y: 870, w: 135, h: 20 },
+        droneSpawn: { x: 148, y: 745 }, cargoSpawn: { x: 148, y: 840 },
+        deliveryPad: { x: 2710, y: 260, w: 90, h: 20 },
+        walls: [
+          { x: 0, y: 0, w: 2920, h: 36 },
+          { x: 0, y: 1004, w: 2920, h: 36 },
+          { x: 0, y: 36, w: 36, h: 968 },
+          { x: 2884, y: 36, w: 36, h: 968 },
+          { x: 36, y: 890, w: 235, h: 114 },
+          { x: 380, y: 290, w: 85, h: 714 },
+          { x: 465, y: 500, w: 690, h: 72 },
+          { x: 1155, y: 500, w: 85, h: 504 },
+          { x: 1520, y: 36, w: 85, h: 320 },
+          { x: 2240, y: 630, w: 85, h: 374 },
+          { x: 2240, y: 36, w: 85, h: 210 },
+          { x: 2650, y: 280, w: 234, h: 724 }
+        ],
+        energyNodes: [
+          { x: 210, y: 210 },
+          { x: 820, y: 290 },
+          { x: 1390, y: 820 },
+          { x: 1930, y: 210 },
+          { x: 1940, y: 830 },
+          { x: 2460, y: 490 }
+        ],
+        lasers: [
+          { x1: 680, y1: 36, x2: 680, y2: 500, period: 2.65, onDuration: 1.25, phase: 0.0 },
+          { x1: 990, y1: 36, x2: 990, y2: 500, period: 2.6, onDuration: 1.25, phase: 1.1 },
+          { x1: 1562, y1: 356, x2: 1562, y2: 1004, period: 2.85, onDuration: 1.3, phase: 0.5 },
+          { x1: 2282, y1: 246, x2: 2282, y2: 630, period: 2.7, onDuration: 1.25, phase: 1.6 },
+          { x1: 2560, y1: 36, x2: 2560, y2: 280, period: 2.75, onDuration: 1.15, phase: 0.9 }
+        ],
+        movers: [
+          { x: 1340, y: 560, w: 110, h: 34, axis: 'x', range: 65, speed: 1.95, phase: 0 },
+          { x: 1310, y: 295, w: 46, h: 105, axis: 'y', range: 95, speed: 1.85, phase: 1.2 },
+          { x: 1900, y: 710, w: 120, h: 36, axis: 'x', range: 165, speed: 2.0, phase: 0.7 }
+        ],
+        gravityWells: [
+          { x: 1930, y: 510, radius: 335, strength: 495 }
+        ],
+        windZones: [
+          { x: 520, y: 120, w: 580, h: 320, fx: -185, fy: 0, label: 'GALE' },
+          { x: 2350, y: 140, w: 200, h: 480, fx: 0, fy: -230, label: 'UPDRAFT' }
+        ]
+      },
+
+      // LEVEL 12: ZERO-MARGIN EXPRESS (Grand Finale — requires Cargo > 50% to win!)
+      {
+        name: 'ZERO-MARGIN EXPRESS',
+        worldW: 3140, worldH: 1080, parTime: 64,
+        safeImpactSpeed: 95, verticalDmgMult: 1.95,
+        energyCost: 4.9, energyNodeRate: 22, trickleRate: 1.5,
+        minIntegrityToWin: 50,
+        startPad: { x: 80, y: 900, w: 135, h: 20 },
+        droneSpawn: { x: 148, y: 775 }, cargoSpawn: { x: 148, y: 870 },
+        deliveryPad: { x: 2925, y: 245, w: 86, h: 20 },
+        walls: [
+          { x: 0, y: 0, w: 3140, h: 36 },
+          { x: 0, y: 1044, w: 3140, h: 36 },
+          { x: 0, y: 36, w: 36, h: 1008 },
+          { x: 3104, y: 36, w: 36, h: 1008 },
+          { x: 36, y: 920, w: 235, h: 124 },
+          // Entry shaft
+          { x: 380, y: 290, w: 85, h: 754 },
+          // Timed laser chute
+          { x: 465, y: 490, w: 820, h: 72 },
+          { x: 465, y: 36, w: 210, h: 120 },
+          // Crusher bay divider
+          { x: 1285, y: 490, w: 85, h: 554 },
+          { x: 1650, y: 36, w: 85, h: 320 },
+          // Central gravity dome gate
+          { x: 2380, y: 650, w: 85, h: 394 },
+          { x: 2380, y: 36, w: 85, h: 210 },
+          // Precision mini-pad summit
+          { x: 2860, y: 265, w: 244, h: 779 }
+        ],
+        energyNodes: [
+          { x: 205, y: 205 },
+          { x: 920, y: 280 },
+          { x: 1510, y: 840 },
+          { x: 2060, y: 210 },
+          { x: 2060, y: 850 },
+          { x: 2620, y: 470 }
+        ],
+        lasers: [
+          { x1: 720, y1: 156, x2: 720, y2: 490, period: 2.6, onDuration: 1.25, phase: 0.0 },
+          { x1: 1080, y1: 36, x2: 1080, y2: 490, period: 2.55, onDuration: 1.2, phase: 1.2 },
+          { x1: 1692, y1: 356, x2: 1692, y2: 1044, period: 2.8, onDuration: 1.25, phase: 0.6 },
+          { x1: 2422, y1: 246, x2: 2422, y2: 650, period: 2.65, onDuration: 1.25, phase: 1.7 },
+          { x1: 2740, y1: 36, x2: 2740, y2: 265, period: 2.6, onDuration: 1.15, phase: 0.3 }
+        ],
+        movers: [
+          { x: 1475, y: 560, w: 110, h: 34, axis: 'x', range: 70, speed: 2.0, phase: 0.1 },
+          { x: 1445, y: 295, w: 46, h: 105, axis: 'y', range: 95, speed: 1.9, phase: 1.3 },
+          { x: 2020, y: 730, w: 120, h: 36, axis: 'x', range: 170, speed: 2.05, phase: 0.8 }
+        ],
+        gravityWells: [
+          { x: 2060, y: 520, radius: 345, strength: 515 }
+        ],
+        windZones: [
+          { x: 56, y: 310, w: 300, h: 480, fx: 0, fy: -310, label: 'UPDRAFT' },
+          { x: 760, y: 90, w: 480, h: 340, fx: -190, fy: 0, label: 'HEADWIND' },
+          { x: 2490, y: 150, w: 220, h: 460, fx: 0, fy: -235, label: 'UPDRAFT' }
         ]
       }
     ];
@@ -2367,12 +2814,39 @@
       Object.values(screens).forEach(el => FX.hideOverlay(el));
     }
 
+    function renderLevelSelectGrid() {
+      const unlocked = getUnlockedLevel();
+      levelSelectSubtitle.textContent = `${unlocked} / ${LEVELS.length} Sectors Unlocked`;
+      levelSelectGrid.innerHTML = '';
+      LEVELS.forEach((lv, i) => {
+        const num = i + 1;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lvl-card';
+        if (num < unlocked) btn.classList.add('cleared');
+        if (num === LEVELS.length) btn.classList.add('final-stage');
+        const isLocked = num > unlocked;
+        btn.disabled = isLocked;
+        btn.innerHTML = `<span class="lvl-num">${isLocked ? '🔒' : String(num).padStart(2, '0')}</span><span class="lvl-name">${lv.name}</span>`;
+        if (!isLocked) {
+          btn.addEventListener('click', () => {
+            Sound.unlock();
+            Sound.click();
+            tutorial.forceOnce = false;
+            loadLevel(i, false);
+            setState('playing');
+          });
+        }
+        levelSelectGrid.appendChild(btn);
+      });
+    }
+
     function setState(newState) {
       gameState = newState;
       hideAllOverlays();
       clearActiveInputs();
 
-      body.classList.remove('state-start', 'state-playing', 'state-paused', 'state-level_win', 'state-game_over', 'state-victory');
+      body.classList.remove('state-start', 'state-level_select', 'state-playing', 'state-paused', 'state-level_win', 'state-game_over', 'state-victory');
       body.classList.add('state-' + newState);
       body.classList.toggle('hud-visible', newState === 'playing' || newState === 'paused');
 
@@ -2387,6 +2861,9 @@
       if (newState === 'start') {
         startHighScore.textContent = `BEST SCORE: ${highScore}`;
         FX.showOverlay(screens.start);
+      } else if (newState === 'level_select') {
+        renderLevelSelectGrid();
+        FX.showOverlay(screens.level_select);
       } else if (newState === 'paused') {
         FX.showOverlay(screens.pause);
       } else if (newState === 'level_win') {
@@ -2637,6 +3114,16 @@
       togglePause();
     });
     document.getElementById('btn-play').addEventListener('click', () => startNewGame(false));
+    document.getElementById('btn-level-select').addEventListener('click', () => {
+      Sound.unlock();
+      Sound.click();
+      setState('level_select');
+    });
+    document.getElementById('btn-level-select-back').addEventListener('click', () => {
+      Sound.unlock();
+      Sound.click();
+      setState('start');
+    });
     document.getElementById('btn-how-to-play').addEventListener('click', () => startNewGame(true));
     document.getElementById('btn-resume').addEventListener('click', togglePause);
     document.getElementById('btn-pause-restart').addEventListener('click', retryLevel);
@@ -2656,14 +3143,15 @@
     function tryFire(isAutoHold = false) {
       if (gameState !== 'playing' || cargo.delivered || cargo.shattered) return;
       if (drone.fireCooldown > 0) return;
-      if (drone.energy < ENERGY_COST) {
+      const shotCost = level.energyCost ?? ENERGY_COST;
+      if (drone.energy < shotCost) {
         setBanner('LOW ENERGY — FIND CYAN NODE!', 'warn');
         return;
       }
 
       drone.fireCooldown = isAutoHold ? FIRE_COOLDOWN + drone.fireCooldown : FIRE_COOLDOWN;
       drone.timeSinceFire = 0;
-      drone.energy = Math.max(0, drone.energy - ENERGY_COST);
+      drone.energy = Math.max(0, drone.energy - shotCost);
       drone.recoilKick = 1.0;
 
       const ax = Math.cos(drone.aimAngle);
@@ -2800,11 +3288,22 @@
 
     function completeDelivery() {
       if (cargo.delivered) return;
+      // Level 12 "Zero-Margin Express" requires Cargo Integrity > 50%
+      if (level.minIntegrityToWin && cargo.hp <= level.minIntegrityToWin) {
+        setBanner(`NEED >${level.minIntegrityToWin}% CARGO INTEGRITY!`, 'warn');
+        FX.spawnPopup(cargo.x, cargo.y - 34, `NEED >${level.minIntegrityToWin}% HP`, '#ff2a6d', 24, 1.1);
+        shatterCargo();
+        return;
+      }
+
       cargo.delivered = true;
       drone.energy = 100;
       Sound.deliver();
       FX.pulsePadGlow();
       FX.shake(5, 0.18);
+
+      // Unlock next sector in localStorage
+      unlockLevel(currentLevelIdx + 2);
 
       // Complete tutorial Step 3 and persist completion
       if (tutorial.active || (currentLevelIdx === 0 && !isTutorialDone())) {
@@ -2983,9 +3482,11 @@
           drone.chargingNode = n;
         }
       }
+      const nodeRate = level.energyNodeRate ?? NODE_RECHARGE_RATE;
+      const trickleRate = level.trickleRate ?? EMERGENCY_TRICKLE_RATE;
       if (drone.chargingNode) {
         if (drone.energy < 100) {
-          drone.energy = Math.min(100, drone.energy + NODE_RECHARGE_RATE * dt);
+          drone.energy = Math.min(100, drone.energy + nodeRate * dt);
           Sound.chargeTick(globalTime);
           if (Math.random() < dt * 16) {
             emitParticles(drone.chargingNode.x, drone.chargingNode.y, 1, {
@@ -2994,7 +3495,7 @@
           }
         }
       } else if (drone.timeSinceFire > EMERGENCY_DELAY && drone.energy < 100) {
-        drone.energy = Math.min(100, drone.energy + EMERGENCY_TRICKLE_RATE * dt);
+        drone.energy = Math.min(100, drone.energy + trickleRate * dt);
       }
 
       // Sub-step physics for stability across all refresh rates
@@ -3007,10 +3508,12 @@
       // Status banner (avoid duplicating active tutorial instructions)
       if (cargo.delivered) setBanner('DELIVERY COMPLETE!', 'good');
       else if (cargo.shattered) setBanner('CARGO SHATTERED!', 'warn');
+      else if (level.minIntegrityToWin && cargo.hp <= level.minIntegrityToWin) setBanner(`ZERO-MARGIN: CARGO <= ${level.minIntegrityToWin}%!`, 'warn');
       else if (drone.energy < 18) setBanner('LOW ENERGY — HOVER NEAR CYAN NODE', 'warn');
       else if (!cargo.attached && !tutorial.active) setBanner('GRAB CARGO ON START PAD', '');
       else if (deliveryHold > 0.02) setBanner('HOLD STEADY — LOCKING DELIVERY...', 'good');
       else if (drone.chargingNode && drone.energy < 98) setBanner('RECHARGING ENERGY...', '');
+      else if (level.minIntegrityToWin) setBanner(`FINALE: LAND WITH >${level.minIntegrityToWin}% CARGO`, '');
       else setBanner('');
 
       // Smooth frame-rate independent camera follow
@@ -3056,6 +3559,20 @@
             const cacc = gw.strength * (0.25 + cfactor * 0.78);
             cargo.vx += (cdx / cd) * cacc * sdt;
             cargo.vy += (cdy / cd) * cacc * sdt;
+          }
+        }
+      }
+
+      // Wind / Updraft Zones push drone and cargo along (fx, fy)
+      if (level.windZones && level.windZones.length) {
+        for (const wz of level.windZones) {
+          if (drone.x >= wz.x && drone.x <= wz.x + wz.w && drone.y >= wz.y && drone.y <= wz.y + wz.h) {
+            drone.vx += wz.fx * sdt;
+            drone.vy += wz.fy * sdt;
+          }
+          if (cargo.attached && cargo.x >= wz.x && cargo.x <= wz.x + wz.w && cargo.y >= wz.y && cargo.y <= wz.y + wz.h) {
+            cargo.vx += wz.fx * 1.12 * sdt;
+            cargo.vy += wz.fy * 1.12 * sdt;
           }
         }
       }
@@ -3148,15 +3665,19 @@
         }
       };
 
-      const onCargoBump = (spd, hx, hy) => {
+      const onCargoBump = (spd, hx, hy, nx, ny) => {
+        const safeSpd = level.safeImpactSpeed ?? SAFE_IMPACT_SPEED;
         if (spd > 50) {
-          emitParticles(hx, hy, spd > SAFE_IMPACT_SPEED ? 8 : 3, {
-            colors: spd > SAFE_IMPACT_SPEED ? ['#ff2a6d', '#ffb703'] : ['#ffd166', '#ffffff'],
+          emitParticles(hx, hy, spd > safeSpd ? 8 : 3, {
+            colors: spd > safeSpd ? ['#ff2a6d', '#ffb703'] : ['#ffd166', '#ffffff'],
             speedMin: 35, speedMax: 150, sizeMin: 1.5, sizeMax: 3.2, lifeMin: 0.14, lifeMax: 0.32
           });
         }
-        if (spd > SAFE_IMPACT_SPEED && cargo.dmgCooldown <= 0 && cargo.invuln <= 0) {
-          const dmg = Math.min(MAX_SINGLE_BUMP_DMG, Math.max(6, (spd - SAFE_IMPACT_SPEED) * 0.11));
+        if (spd > safeSpd && cargo.dmgCooldown <= 0 && cargo.invuln <= 0) {
+          // Steeper vertical landing penalty when slamming downward onto pads/floors (Levels 2+)
+          const isHardVertical = ny < -0.65 && spd > safeSpd;
+          const vMult = isHardVertical ? (level.verticalDmgMult ?? 1.0) : 1.0;
+          const dmg = Math.min(MAX_SINGLE_BUMP_DMG, Math.max(6, (spd - safeSpd) * 0.11 * vMult));
           cargo.dmgCooldown = CARGO_DAMAGE_COOLDOWN;
           damageCargo(dmg, hx, hy, false);
         } else if (spd > 75 && cargo.dmgCooldown <= 0) {
@@ -3239,6 +3760,7 @@
       ctx.translate(-Math.round(cam.x + cameraShake.x), -Math.round(cam.y + cameraShake.y));
 
       drawWorldGrid();
+      drawWindZones();
       drawGravityWells();
       drawEnergyNodes();
       drawPads();
@@ -3310,6 +3832,56 @@
         ctx.lineTo(endX, y);
       }
       ctx.stroke();
+    }
+
+    function drawWindZones() {
+      if (!level.windZones || !level.windZones.length) return;
+      for (const wz of level.windZones) {
+        const mag = Math.hypot(wz.fx, wz.fy) || 1;
+        const ux = wz.fx / mag;
+        const uy = wz.fy / mag;
+        const isUp = uy < -0.5;
+        const baseCol = isUp ? 'rgba(0, 245, 155,' : 'rgba(0, 229, 255,';
+
+        ctx.save();
+        ctx.fillStyle = `${baseCol} 0.08)`;
+        ctx.strokeStyle = `${baseCol} 0.34)`;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([8, 8]);
+        ctx.fillRect(wz.x, wz.y, wz.w, wz.h);
+        ctx.strokeRect(wz.x, wz.y, wz.w, wz.h);
+        ctx.setLineDash([]);
+
+        // Clip streaming wind particles strictly inside zone
+        ctx.beginPath();
+        ctx.rect(wz.x, wz.y, wz.w, wz.h);
+        ctx.clip();
+
+        const streakCount = Math.min(20, Math.max(8, Math.round((wz.w * wz.h) / 9000)));
+        ctx.strokeStyle = `${baseCol} 0.52)`;
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < streakCount; i++) {
+          const seed = i * 137.5;
+          const speed = 135 + (i % 3) * 45;
+          const rawX = (seed * 7.3 + ux * globalTime * speed);
+          const rawY = (seed * 5.1 + uy * globalTime * speed);
+          const px = wz.x + ((rawX % wz.w) + wz.w) % wz.w;
+          const py = wz.y + ((rawY % wz.h) + wz.h) % wz.h;
+          ctx.beginPath();
+          ctx.moveTo(px - ux * 16, py - uy * 16);
+          ctx.lineTo(px + ux * 16, py + uy * 16);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        if (wz.label) {
+          ctx.fillStyle = `${baseCol} 0.72)`;
+          ctx.font = '800 18px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(wz.label, wz.x + wz.w * 0.5, wz.y + 24);
+        }
+      }
     }
 
     function drawGravityWells() {
@@ -3458,7 +4030,11 @@
       ctx.font = '900 19px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('DELIVERY ZONE', dCx, dp.y + 42);
-      if (!cargo.attached && !cargo.delivered) {
+      if (level.minIntegrityToWin && !cargo.delivered) {
+        ctx.fillStyle = cargo.hp > level.minIntegrityToWin ? '#5effc3' : '#ff6b93';
+        ctx.font = '800 18px system-ui, sans-serif';
+        ctx.fillText(`REQ: >${level.minIntegrityToWin}% HP`, dCx, dp.y - 128);
+      } else if (!cargo.attached && !cargo.delivered) {
         ctx.fillStyle = 'rgba(255, 183, 3, 0.88)';
         ctx.font = '800 18px system-ui, sans-serif';
         ctx.fillText('(CARGO NEEDED)', dCx, dp.y - 128);
@@ -3951,7 +4527,7 @@
       ctx.beginPath(); ctx.moveTo(dsx, dsy); ctx.lineTo(rx, ry); ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.strokeStyle = drone.energy < ENERGY_COST ? '#ff2a6d' : '#00e5ff';
+      ctx.strokeStyle = drone.energy < (level.energyCost ?? ENERGY_COST) ? '#ff2a6d' : '#00e5ff';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(rx, ry, 11, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = '#ffffff';
@@ -3971,7 +4547,7 @@
       requestAnimationFrame(loop);
     }
 
-    // Boot
+    // Boot directly to the clean RECOIL COURIER title screen
     applyResponsiveLayout();
     initBackdrop();
     loadLevel(0, false);
