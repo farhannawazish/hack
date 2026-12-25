@@ -1,0 +1,20 @@
+{
+  "platforms": {},
+  "advertisement": {
+    "interstitial": {
+      "autoShow": false,
+      "placements": [
+        {
+          "id": "level_complete"
+        },
+        {
+          "id": "game_over"
+        }
+      ]
+    },
+    "rewarded": {
+      "placements": []
+    }
+  }
+}
+

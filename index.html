@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Recoil Courier</title>
+  <script src="https://bridge.playgama.com/v2/stable/playgama-bridge.js"></script>
   <style>
     :root {
       --bg-outer: #04060c;
@@ -1336,8 +1337,73 @@
   </div>
 
   <script>
-  (() => {
+  (async () => {
     'use strict';
+
+    // =========================================================================
+    // PLAYGAMA BRIDGE SDK INITIALIZATION (Required Startup Order)
+    // =========================================================================
+    const bridge = (typeof window.bridge !== 'undefined' && window.bridge !== null) ? window.bridge : null;
+    const STORAGE_KEYS = ['bestScore', 'unlockedLevel', 'tutorialDone', 'muted'];
+
+    if (bridge && typeof bridge.initialize === 'function') {
+      try {
+        await bridge.initialize();
+      } catch (err) {
+        console.warn('Playgama Bridge initialize failed, continuing standalone:', err);
+      }
+    }
+
+    const persisted = {
+      bestScore: 0,
+      unlockedLevel: 1,
+      tutorialDone: false,
+      muted: false
+    };
+
+    if (bridge && bridge.storage && typeof bridge.storage.get === 'function') {
+      try {
+        const data = await bridge.storage.get(STORAGE_KEYS);
+        if (Array.isArray(data)) {
+          const parsedBest = parseInt(data[0], 10);
+          if (Number.isFinite(parsedBest) && parsedBest > 0) persisted.bestScore = parsedBest;
+          const parsedUnlock = parseInt(data[1], 10);
+          if (Number.isFinite(parsedUnlock) && parsedUnlock >= 1) persisted.unlockedLevel = Math.min(12, parsedUnlock);
+          persisted.tutorialDone = data[2] === '1' || data[2] === true;
+          persisted.muted = data[3] === '1' || data[3] === true;
+        }
+      } catch (err) {
+        console.warn('Bridge storage.get fallback:', err);
+      }
+    }
+
+    let platformAudioEnabled = true;
+    if (bridge && bridge.platform && typeof bridge.platform.isAudioEnabled === 'boolean') {
+      platformAudioEnabled = bridge.platform.isAudioEnabled;
+    }
+    let platformPaused = false;
+    let gameReadySent = false;
+
+    function persistProgress(keysObj) {
+      if (!bridge || !bridge.storage || typeof bridge.storage.set !== 'function') return;
+      const keys = Object.keys(keysObj);
+      if (!keys.length) return;
+      const values = keys.map(k => String(keysObj[k]));
+      try {
+        const res = bridge.storage.set(keys, values);
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      } catch {}
+    }
+
+    function sendPlatformMessage(msg) {
+      if (!bridge || !bridge.platform || typeof bridge.platform.sendMessage !== 'function') return;
+      try { bridge.platform.sendMessage(msg); } catch {}
+    }
+
+    function showInterstitialAd(placement) {
+      if (!bridge || !bridge.advertisement || typeof bridge.advertisement.showInterstitial !== 'function') return;
+      try { bridge.advertisement.showInterstitial(placement); } catch {}
+    }
 
     // =========================================================================
     // CONSTANTS & ADAPTIVE VIEWPORT RESOLUTION
@@ -1346,10 +1412,6 @@
     const BASE_DESIGN_H = 720;
     let viewW = BASE_DESIGN_W;
     let viewH = BASE_DESIGN_H;
-    const HIGH_SCORE_KEY = 'recoil_courier_high_score';
-    const UNLOCKED_LEVEL_KEY = 'recoil_courier_unlocked_level';
-    const TUTORIAL_DONE_KEY = 'recoil_courier_tutorial_done';
-    const MUTED_KEY = 'recoil_courier_muted';
 
     // Core Physics Constants (dt-independent across 60/120/144/165Hz)
     const GRAVITY = 210;
@@ -1437,14 +1499,20 @@
     // SINGLE UNIFIED DEVICE / INPUT MODE DETECTOR
     // =========================================================================
     function getInputMode() {
-      // 1. Prefer CrazyGames SDK device info when available
+      // 1. Prefer Playgama Bridge device type when available
+      try {
+        const dt = bridge && bridge.device && bridge.device.type;
+        if (dt === 'mobile' || dt === 'tablet') return 'mobile';
+        if (dt === 'desktop' || dt === 'tv') return 'desktop';
+      } catch {}
+      // 2. Fallback to CrazyGames SDK device info if present
       try {
         const sdk = window.CrazyGames && window.CrazyGames.SDK;
         const deviceType = sdk && sdk.user && sdk.user.systemInfo && sdk.user.systemInfo.device && sdk.user.systemInfo.device.type;
         if (deviceType === 'mobile' || deviceType === 'tablet') return 'mobile';
         if (deviceType === 'desktop') return 'desktop';
       } catch {}
-      // 2. Coarse pointer + narrow viewport (keeps touchscreen laptops in desktop mode!)
+      // 3. Coarse pointer + narrow viewport (keeps touchscreen laptops in desktop mode!)
       const isCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
       const narrow = Math.min(window.innerWidth, window.innerHeight) < 900;
       return (isCoarse && narrow) ? 'mobile' : 'desktop';
@@ -1482,68 +1550,50 @@
     }
 
     // =========================================================================
-    // STORAGE (standard localStorage, safely wrapped in try/catch)
+    // STORAGE (Playgama Bridge Storage ONLY)
     // =========================================================================
     function getHighScore() {
-      try {
-        const val = parseInt(localStorage.getItem(HIGH_SCORE_KEY), 10);
-        return Number.isFinite(val) && val > 0 ? val : 0;
-      } catch {
-        return 0;
-      }
+      return persisted.bestScore;
     }
 
     function setHighScore(score) {
-      const next = Math.max(getHighScore(), Math.max(0, Math.round(score)));
-      try {
-        localStorage.setItem(HIGH_SCORE_KEY, String(next));
-      } catch {}
+      const next = Math.max(persisted.bestScore, Math.max(0, Math.round(score)));
+      if (next !== persisted.bestScore) {
+        persisted.bestScore = next;
+        persistProgress({ bestScore: next });
+      }
     }
 
     function getUnlockedLevel() {
-      try {
-        const val = parseInt(localStorage.getItem(UNLOCKED_LEVEL_KEY), 10);
-        return Number.isFinite(val) && val >= 1 ? Math.min(LEVELS.length, val) : 1;
-      } catch {
-        return 1;
-      }
+      return persisted.unlockedLevel;
     }
 
     function unlockLevel(lvlNum) {
       const capped = clamp(Math.round(lvlNum), 1, LEVELS.length);
-      if (capped > getUnlockedLevel()) {
-        try {
-          localStorage.setItem(UNLOCKED_LEVEL_KEY, String(capped));
-        } catch {}
+      if (capped > persisted.unlockedLevel) {
+        persisted.unlockedLevel = capped;
+        persistProgress({ unlockedLevel: capped });
       }
     }
 
     function isTutorialDone() {
-      try {
-        return localStorage.getItem(TUTORIAL_DONE_KEY) === '1';
-      } catch {
-        return false;
-      }
+      return persisted.tutorialDone;
     }
 
     function markTutorialDone() {
-      try {
-        localStorage.setItem(TUTORIAL_DONE_KEY, '1');
-      } catch {}
-    }
-
-    function loadMutedPref() {
-      try {
-        return localStorage.getItem(MUTED_KEY) === '1';
-      } catch {
-        return false;
+      if (!persisted.tutorialDone) {
+        persisted.tutorialDone = true;
+        persistProgress({ tutorialDone: '1' });
       }
     }
 
+    function loadMutedPref() {
+      return persisted.muted;
+    }
+
     function saveMutedPref(isMuted) {
-      try {
-        localStorage.setItem(MUTED_KEY, isMuted ? '1' : '0');
-      } catch {}
+      persisted.muted = !!isMuted;
+      persistProgress({ muted: isMuted ? '1' : '0' });
     }
 
     // =========================================================================
@@ -1556,7 +1606,7 @@
       let lastChargeBeep = 0;
 
       function isEffectivelyMuted() {
-        return userMuted;
+        return userMuted || !platformAudioEnabled;
       }
 
       function syncMuteButton() {
@@ -1579,7 +1629,7 @@
       }
 
       function unlock() {
-        if (isEffectivelyMuted() || document.hidden) return;
+        if (isEffectivelyMuted() || platformPaused || document.hidden) return;
         const ctxA = ensureContext();
         if (ctxA && ctxA.state === 'suspended') {
           ctxA.resume().catch(() => {});
@@ -1590,6 +1640,16 @@
         if (ac && ac.state === 'running') {
           ac.suspend().catch(() => {});
         }
+      }
+
+      function applyPlatformAudio(enabled) {
+        platformAudioEnabled = !!enabled;
+        if (!platformAudioEnabled) {
+          suspend();
+        } else if (!userMuted && !platformPaused && !document.hidden) {
+          unlock();
+        }
+        syncMuteButton();
       }
 
       function toggleMute() {
@@ -1607,7 +1667,7 @@
 
       function isMuted() { return isEffectivelyMuted(); }
 
-      // Reflect persisted mute preference immediately
+      // Reflect initial state immediately (honors bridge.platform.isAudioEnabled)
       syncMuteButton();
 
       function click() {
@@ -1789,7 +1849,7 @@
         });
       }
 
-      return { unlock, suspend, toggleMute, isMuted, syncMuteButton, click, shoot, bump, zap, pickup, chargeTick, deliver, shatter };
+      return { unlock, suspend, toggleMute, isMuted, applyPlatformAudio, syncMuteButton, click, shoot, bump, zap, pickup, chargeTick, deliver, shatter };
     })();
 
     // =========================================================================
@@ -2892,8 +2952,12 @@
     }
 
     function retryLevel() {
+      const fromGameOver = gameState === 'game_over';
       Sound.unlock();
       Sound.click();
+      if (fromGameOver) {
+        showInterstitialAd('game_over');
+      }
       totalScore = levelStartScore;
       loadLevel(currentLevelIdx, true);
       setState('playing');
@@ -2902,6 +2966,10 @@
     function nextLevel() {
       Sound.unlock();
       Sound.click();
+      // Natural interstitial ad transition between levels after Level 2 (no custom cooldown timer)
+      if (currentLevelIdx >= 1) {
+        showInterstitialAd('level_complete');
+      }
       if (currentLevelIdx + 1 < LEVELS.length) {
         loadLevel(currentLevelIdx + 1, true);
         setState('playing');
@@ -3096,9 +3164,51 @@
         if (gameState === 'playing') setState('paused');
       } else {
         lastTime = performance.now();
-        if (!Sound.isMuted() && gameState !== 'start') Sound.unlock();
+        if (!Sound.isMuted() && !platformPaused && gameState !== 'start') Sound.unlock();
       }
     });
+
+    // Subscribe to Playgama Bridge universal pause & audio events (tabs, minimize, ads)
+    if (bridge && bridge.EVENT_NAME) {
+      try {
+        if (bridge.platform && typeof bridge.platform.on === 'function') {
+          if (bridge.EVENT_NAME.PAUSE_STATE_CHANGED) {
+            bridge.platform.on(bridge.EVENT_NAME.PAUSE_STATE_CHANGED, (isPaused) => {
+              platformPaused = !!isPaused;
+              if (platformPaused) {
+                clearActiveInputs();
+                Sound.suspend();
+                if (gameState === 'playing') setState('paused');
+              } else {
+                lastTime = performance.now();
+                if (!Sound.isMuted() && !document.hidden) Sound.unlock();
+              }
+            });
+          }
+          if (bridge.EVENT_NAME.AUDIO_STATE_CHANGED) {
+            bridge.platform.on(bridge.EVENT_NAME.AUDIO_STATE_CHANGED, (isEnabled) => {
+              Sound.applyPlatformAudio(isEnabled);
+            });
+          }
+        }
+        if (bridge.advertisement && typeof bridge.advertisement.on === 'function' && bridge.EVENT_NAME.INTERSTITIAL_STATE_CHANGED) {
+          bridge.advertisement.on(bridge.EVENT_NAME.INTERSTITIAL_STATE_CHANGED, (state) => {
+            if (state === 'opened') {
+              platformPaused = true;
+              clearActiveInputs();
+              Sound.suspend();
+              if (gameState === 'playing') setState('paused');
+            } else if (state === 'closed' || state === 'failed') {
+              platformPaused = false;
+              lastTime = performance.now();
+              if (!Sound.isMuted() && !document.hidden) Sound.unlock();
+            }
+          });
+        }
+      } catch (err) {
+        console.warn('Bridge event subscribe warning:', err);
+      }
+    }
 
     window.addEventListener('resize', applyResponsiveLayout);
     window.addEventListener('orientationchange', () => setTimeout(applyResponsiveLayout, 80));
@@ -3302,7 +3412,7 @@
       FX.pulsePadGlow();
       FX.shake(5, 0.18);
 
-      // Unlock next sector in localStorage
+      // Unlock next sector via Bridge storage
       unlockLevel(currentLevelIdx + 2);
 
       // Complete tutorial Step 3 and persist completion
@@ -4542,12 +4652,18 @@
     function loop(currentTime) {
       const dt = Math.min((currentTime - lastTime) / 1000, 0.05);
       lastTime = currentTime;
-      updateSimulation(dt);
+      if (!platformPaused) {
+        updateSimulation(dt);
+      }
       render();
+      if (!gameReadySent) {
+        gameReadySent = true;
+        sendPlatformMessage('game_ready');
+      }
       requestAnimationFrame(loop);
     }
 
-    // Boot directly to the clean RECOIL COURIER title screen
+    // Boot straight to the clean RECOIL COURIER title screen after bridge.initialize()
     applyResponsiveLayout();
     initBackdrop();
     loadLevel(0, false);
