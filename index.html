@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Recoil Courier</title>
   <script src="https://bridge.playgama.com/v2/stable/playgama-bridge.js"></script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23060914'/%3E%3Cpolygon points='16,6 27,12 25,22 16,26 7,22 5,12' fill='%23132238' stroke='%2300e5ff' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='15' r='4' fill='%2300f59b'/%3E%3C/svg%3E" />
   <style>
     :root {
       --bg-outer: #04060c;
@@ -1115,8 +1116,6 @@
       background: rgba(0, 245, 155, 0.25);
     }
   </style>
-  <!-- Local GSAP only (no CDN). Game safely guards all calls with if (window.gsap). -->
-  <script src="./gsap.min.js"></script>
 </head>
 <body class="state-start mode-desktop">
   <div id="stage">
@@ -1636,6 +1635,13 @@
         }
       }
 
+      function resumeIfUnlocked() {
+        if (!ac || isEffectivelyMuted() || platformPaused || document.hidden) return;
+        if (ac.state === 'suspended') {
+          ac.resume().catch(() => {});
+        }
+      }
+
       function suspend() {
         if (ac && ac.state === 'running') {
           ac.suspend().catch(() => {});
@@ -1646,8 +1652,8 @@
         platformAudioEnabled = !!enabled;
         if (!platformAudioEnabled) {
           suspend();
-        } else if (!userMuted && !platformPaused && !document.hidden) {
-          unlock();
+        } else {
+          resumeIfUnlocked();
         }
         syncMuteButton();
       }
@@ -1849,7 +1855,7 @@
         });
       }
 
-      return { unlock, suspend, toggleMute, isMuted, applyPlatformAudio, syncMuteButton, click, shoot, bump, zap, pickup, chargeTick, deliver, shatter };
+      return { unlock, resumeIfUnlocked, suspend, toggleMute, isMuted, applyPlatformAudio, syncMuteButton, click, shoot, bump, zap, pickup, chargeTick, deliver, shatter };
     })();
 
     // =========================================================================
@@ -3164,7 +3170,7 @@
         if (gameState === 'playing') setState('paused');
       } else {
         lastTime = performance.now();
-        if (!Sound.isMuted() && !platformPaused && gameState !== 'start') Sound.unlock();
+        if (!Sound.isMuted() && !platformPaused && gameState !== 'start') Sound.resumeIfUnlocked();
       }
     });
 
@@ -3181,7 +3187,7 @@
                 if (gameState === 'playing') setState('paused');
               } else {
                 lastTime = performance.now();
-                if (!Sound.isMuted() && !document.hidden) Sound.unlock();
+                Sound.resumeIfUnlocked();
               }
             });
           }
@@ -3201,7 +3207,7 @@
             } else if (state === 'closed' || state === 'failed') {
               platformPaused = false;
               lastTime = performance.now();
-              if (!Sound.isMuted() && !document.hidden) Sound.unlock();
+              Sound.resumeIfUnlocked();
             }
           });
         }
